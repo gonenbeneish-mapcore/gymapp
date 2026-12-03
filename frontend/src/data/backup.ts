@@ -92,6 +92,8 @@ const exerciseSchema = z.object({
       stackKg: z.number().optional(),
       addOnKg: z.number().optional(),
       plateKg: z.number().optional(),
+      plateLoaded: z.boolean().optional(),
+      emptyKgPerSide: z.number().optional(),
       adjust: z.array(z.string()).optional(),
     })
     .optional(),

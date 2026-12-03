@@ -77,6 +77,7 @@ function ActiveSession({
           plateKg: notes.get(ex.exerciseId)?.plateKg ?? info.machine?.plateKg,
           addOnKg: info.machine?.addOnKg,
           stackKg: info.machine?.stackKg,
+          plateLoaded: info.machine?.plateLoaded,
         })
       : null;
   const firstOpen = ex ? ex.sets.findIndex((s) => !s.done) : -1;
@@ -214,7 +215,9 @@ function ActiveSession({
                   : hint.next.how === "add-on"
                     ? " Flip the add-on lever."
                     : hint.next.how === "plate"
-                      ? " Move the pin one plate down."
+                      ? info?.machine?.plateLoaded
+                        ? " Add a small plate to each arm."
+                        : " Move the pin one plate down."
                       : ""}
               </div>
             </div>
