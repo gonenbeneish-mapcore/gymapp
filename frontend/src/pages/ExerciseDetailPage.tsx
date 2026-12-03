@@ -199,8 +199,13 @@ function MuscleLegend() {
 function MachineInfo({ exerciseId, spec, plateKg }: { exerciseId: string; spec: MachineSpec; plateKg?: number }) {
   const [editing, setEditing] = useState(false);
   const rows: [string, string][] = [];
-  if (spec.plateLoaded) rows.push(["Loading", "Weight plates on each arm; log the plates you add"]);
-  if (spec.emptyKgPerSide) rows.push(["Empty machine", `About ${kg(spec.emptyKgPerSide)} kg per arm before plates`]);
+  if (spec.plateLoaded)
+    rows.push(["Loading", spec.oneHorn ? "Weight plates on one horn; log the plates you add" : "Weight plates on each arm; log the plates you add"]);
+  if (spec.emptyKgPerSide)
+    rows.push([
+      "Empty machine",
+      spec.oneHorn ? `About ${kg(spec.emptyKgPerSide)} kg before plates` : `About ${kg(spec.emptyKgPerSide)} kg per arm before plates`,
+    ]);
   if (spec.stackKg) rows.push(["Weight stack", `Up to ${kg(spec.stackKg)} kg`]);
   if (spec.addOnKg) rows.push(["Add-on weight", `+${kg(spec.addOnKg)} kg with the lever`]);
   if (spec.adjust) rows.push(["Adjust", spec.adjust.length ? spec.adjust.join(" · ") : "Nothing to adjust, just sit and go"]);
