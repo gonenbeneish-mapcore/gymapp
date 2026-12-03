@@ -199,6 +199,8 @@ function MuscleLegend() {
 function MachineInfo({ exerciseId, spec, plateKg }: { exerciseId: string; spec: MachineSpec; plateKg?: number }) {
   const [editing, setEditing] = useState(false);
   const rows: [string, string][] = [];
+  if (spec.plateLoaded) rows.push(["Loading", "Weight plates on each arm; log the plates you add"]);
+  if (spec.emptyKgPerSide) rows.push(["Empty machine", `About ${kg(spec.emptyKgPerSide)} kg per arm before plates`]);
   if (spec.stackKg) rows.push(["Weight stack", `Up to ${kg(spec.stackKg)} kg`]);
   if (spec.addOnKg) rows.push(["Add-on weight", `+${kg(spec.addOnKg)} kg with the lever`]);
   if (spec.adjust) rows.push(["Adjust", spec.adjust.length ? spec.adjust.join(" · ") : "Nothing to adjust, just sit and go"]);
@@ -216,13 +218,18 @@ function MachineInfo({ exerciseId, spec, plateKg }: { exerciseId: string; spec: 
         </div>
       ))}
       <button type="button" onClick={() => setEditing(true)} className="flex items-baseline gap-3 text-left text-[15px]">
-        <span className="w-[104px] shrink-0 text-[13px] font-semibold text-ink-3">Plate weight</span>
+        <span className="w-[104px] shrink-0 text-[13px] font-semibold text-ink-3">
+          {spec.plateLoaded ? "Smallest plate" : "Plate weight"}
+        </span>
         {plate ? (
           <span className="text-ink">
-            {kg(plate)} kg a plate <span className="text-[13px] font-semibold text-accent-text">· change</span>
+            {kg(plate)} kg {spec.plateLoaded ? "" : "a plate "}
+            <span className="text-[13px] font-semibold text-accent-text">· change</span>
           </span>
         ) : (
-          <span className="font-semibold text-accent-text">Add it (check one plate at the gym)</span>
+          <span className="font-semibold text-accent-text">
+            {spec.plateLoaded ? "Add it (2.5 kg is assumed until then)" : "Add it (check one plate at the gym)"}
+          </span>
         )}
       </button>
       <p className="text-xs text-ink-3">
@@ -232,7 +239,7 @@ function MachineInfo({ exerciseId, spec, plateKg }: { exerciseId: string; spec: 
       {editing ? (
         <NumberPadSheet
           open
-          title="Weight of one plate"
+          title={spec.plateLoaded ? "Smallest plate you use" : "Weight of one plate"}
           unit="kg"
           initial={plate ? kg(plate) : ""}
           options={{ decimals: 2, maxInt: 2, step: 0.5 }}

@@ -39,6 +39,11 @@ describe("nextWeight", () => {
     expect(nextWeight(90, { equipment: "machine", stackKg: 91 })).toEqual({ how: "top" });
   });
 
+  it("adds a small plate to each arm on plate-loaded machines", () => {
+    expect(nextWeight(40, { equipment: "machine", plateLoaded: true })).toEqual({ kg: 45, how: "plate" });
+    expect(nextWeight(40, { equipment: "machine", plateLoaded: true, plateKg: 1.25 })).toEqual({ kg: 42.5, how: "plate" });
+  });
+
   it("has nothing for bodyweight or zero weight", () => {
     expect(nextWeight(0, free)).toBeNull();
     expect(nextWeight(10, { equipment: "bodyweight" })).toBeNull();

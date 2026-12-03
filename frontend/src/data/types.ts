@@ -38,6 +38,10 @@ export type MachineSpec = {
   addOnKg?: number;
   /** Weight of one plate on the stack, in kg, when the maker lists it. */
   plateKg?: number;
+  /** Loaded with weight plates on each arm instead of a pin-selected stack. */
+  plateLoaded?: boolean;
+  /** What each arm weighs with no plates on (from the machine's placard). */
+  emptyKgPerSide?: number;
   /** What can be adjusted before a set; [] = nothing to adjust. */
   adjust?: string[];
 };

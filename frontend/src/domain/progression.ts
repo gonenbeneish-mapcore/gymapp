@@ -12,11 +12,14 @@ export type WeightSteps = {
   addOnKg?: number;
   /** Heaviest plate setting. */
   stackKg?: number;
+  /** Plates go on each arm, so the smallest jump is two plates. */
+  plateLoaded?: boolean;
 };
 
 /**
  * The next weight up from `lastKg`:
- * - "plate" or "add-on": the next setting the machine can really make (plates, plus the add-on lever)
+ * - "plate" or "add-on": the next setting the machine can really make (plates, plus the add-on lever);
+ *   on a plate-loaded machine, one more small plate on each arm
  * - "step": a plain 2.5 kg jump when the plate size isn't known (or the add-on size, if the machine has one)
  * - "top": already at the heaviest setting
  * - null: bodyweight, or nothing sensible to suggest
@@ -28,6 +31,10 @@ const round = (n: number) => Math.round(n * 100) / 100;
 
 export function nextWeight(lastKg: number, s: WeightSteps): NextWeight {
   if (s.equipment === "bodyweight" || lastKg <= 0) return null;
+  if (s.plateLoaded) {
+    const pair = 2 * (s.plateKg && s.plateKg > 0 ? s.plateKg : DEFAULT_STEP_KG);
+    return { kg: round(lastKg + pair), how: "plate" };
+  }
   const addOn = s.addOnKg ?? 0;
   const maxKg = s.stackKg !== undefined ? s.stackKg + addOn : Infinity;
 
