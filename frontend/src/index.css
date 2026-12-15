@@ -13,6 +13,16 @@
     min-height: 100%;
   }
 
+  /*
+   * Every page fills at least the whole screen. On iPhone, a home-screen app
+   * whose page is shorter than the screen draws the fixed tab bar higher up
+   * than on pages that scroll.
+   */
+  #root {
+    min-height: 100vh;
+    min-height: 100lvh;
+  }
+
   html {
     background: var(--bg);
     -webkit-text-size-adjust: 100%;
