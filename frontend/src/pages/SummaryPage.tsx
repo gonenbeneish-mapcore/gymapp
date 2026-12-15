@@ -1,9 +1,11 @@
 import { useMemo, useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import clsx from "clsx";
-import { useCompletedSessions, useExerciseMap, useSession } from "../data/hooks";
+import { useCompletedSessions, useExerciseMap, useNotesMap, useSession } from "../data/hooks";
+import { advise, stepsFor, targetOf } from "../domain/coach";
+import { adviceText, type AdviceText } from "../domain/coachText";
 import { saveFeedback } from "../data/sessions";
-import { compareWith, doneSetCount, findRecords, volume } from "../domain/session";
+import { compareWith, doneSetCount, findRecords, performances, volume } from "../domain/session";
 import { clock, kg, thousands } from "../domain/format";
 import { Button } from "../ui/Button";
 import { CheckIcon, TrophyIcon } from "../ui/icons";
@@ -16,6 +18,7 @@ export function SummaryPage() {
   const session = useSession(id);
   const completed = useCompletedSessions();
   const exercises = useExerciseMap();
+  const notesMap = useNotesMap();
   const [feel, setFeel] = useState<number | undefined>(undefined);
   const [notes, setNotes] = useState<string | undefined>(undefined);
 
@@ -23,12 +26,30 @@ export function SummaryPage() {
     if (!session || !completed) return null;
     const earlier = completed.filter((s) => s.id !== session.id && s.startedAt < session.startedAt);
     const lastSame = earlier.find((s) => s.workoutId && s.workoutId === session.workoutId);
+    // What to do on each exercise next time, counting this workout as the latest.
+    const nextTime: { exerciseId: string; text: AdviceText }[] = [];
+    if (exercises && notesMap) {
+      for (const ex of session.exercises) {
+        const info = exercises.get(ex.exerciseId);
+        const target = targetOf(ex);
+        if (!info || !target || !ex.sets.some((x) => x.done)) continue;
+        const history = [{ ex, at: session.startedAt }, ...performances(ex.exerciseId, earlier)];
+        const advice = advise(target, history, stepsFor(info, notesMap.get(ex.exerciseId), ex.stepKg));
+        if (advice) {
+          nextTime.push({
+            exerciseId: ex.exerciseId,
+            text: adviceText(advice, { timed: info.timed, plateLoaded: info.machine?.plateLoaded, oneHorn: info.machine?.oneHorn, target }),
+          });
+        }
+      }
+    }
     return {
       records: findRecords(session, earlier),
       comparisons: compareWith(session, lastSame),
       lastSameVolume: lastSame ? volume(lastSame) : undefined,
+      nextTime,
     };
-  }, [session, completed]);
+  }, [session, completed, exercises, notesMap]);
 
   if (session === null) return <Navigate to="/train" replace />;
   if (!session || !data || !exercises) return <div className="min-h-dvh bg-bg" aria-busy="true" />;
@@ -103,6 +124,30 @@ export function SummaryPage() {
                   {kg(c.kg)} × {c.reps}
                 </span>
                 <TrendMark trend={c.trend} />
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {data.nextTime.length > 0 ? (
+        <section aria-label="Next time" className="flex animate-rise flex-col gap-2.5 [animation-delay:.5s]">
+          <h2 className="font-display text-lg font-bold">Next time</h2>
+          <div className="overflow-hidden rounded-panel bg-surface [&>*+*]:border-t [&>*+*]:border-divider">
+            {data.nextTime.map(({ exerciseId, text }) => (
+              <div key={exerciseId} className="px-4 py-[11px]">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="min-w-0 truncate text-[15px] font-semibold">{name(exerciseId)}</span>
+                  <span
+                    className={clsx(
+                      "shrink-0 text-[13px] font-bold",
+                      text.tone === "careful" ? "text-record-text" : text.tone === "go" ? "text-accent-text" : "text-ink-2",
+                    )}
+                  >
+                    {text.useKg !== undefined ? `${kg(text.useKg)} kg` : text.title}
+                  </span>
+                </div>
+                <p className="mt-0.5 text-[13px] text-ink-2">{text.body}</p>
               </div>
             ))}
           </div>

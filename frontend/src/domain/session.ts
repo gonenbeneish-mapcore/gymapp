@@ -7,13 +7,27 @@ export function workingSets(ex: SessionExercise): SessionSet[] {
   return ex.sets.filter((s) => s.done && s.type !== "warmup");
 }
 
-/** Most recent completed session (newest first list) that includes this exercise. */
+/**
+ * Most recent completed session (newest first list) that includes this exercise.
+ * Weight-finding runs are skipped: their light sets aren't a starting point.
+ */
 export function lastPerformance(exerciseId: string, completedNewestFirst: Session[]): SessionExercise | undefined {
   for (const s of completedNewestFirst) {
-    const ex = s.exercises.find((e) => e.exerciseId === exerciseId && e.sets.some((x) => x.done));
+    const ex = s.exercises.find((e) => e.exerciseId === exerciseId && !e.calibrating && e.sets.some((x) => x.done));
     if (ex) return ex;
   }
   return undefined;
+}
+
+export type Performance = { ex: SessionExercise; at: number };
+
+/** Every time this exercise was done (weight-finding runs included), newest first. */
+export function performances(exerciseId: string, completedNewestFirst: Session[]): Performance[] {
+  return completedNewestFirst.flatMap((s) =>
+    s.exercises
+      .filter((e) => e.exerciseId === exerciseId && e.sets.some((x) => x.done))
+      .map((ex) => ({ ex, at: s.startedAt })),
+  );
 }
 
 /**
@@ -31,10 +45,34 @@ export function createSessionFromWorkout(
   const exercises: SessionExercise[] = workout.exercises.map((we, index) => {
     const prev = lastPerformance(we.exerciseId, completedNewestFirst);
     const prevDone = prev?.sets.filter((s) => s.done) ?? [];
-    return {
+    const base: SessionExercise = {
       key: entryKey(id, index),
       exerciseId: we.exerciseId,
       restSeconds: we.restSeconds ?? workout.restSeconds ?? DEFAULT_REST_SECONDS,
+      sets: [],
+    };
+    if (we.targetRir) base.targetRir = we.targetRir;
+    if (we.stepKg) base.stepKg = we.stepKg;
+    if (we.needsWeight && !prev) {
+      // Find the working weight: one light set at the bottom of the range, then more as needed.
+      const planned = we.sets.find((s) => s.type !== "warmup") ?? we.sets[0];
+      return {
+        ...base,
+        calibrating: true,
+        sets: [
+          {
+            kg: planned?.kg ?? 0,
+            reps: planned?.reps ?? 10,
+            type: "warmup" as const,
+            done: false,
+            targetReps: planned?.reps,
+            targetRepsMax: planned?.repsMax,
+          },
+        ],
+      };
+    }
+    return {
+      ...base,
       sets: we.sets.map((planned, i) => {
         const p = prevDone[i];
         return {
@@ -123,6 +161,28 @@ export function editSet(
   patch: Partial<Pick<SessionSet, "kg" | "reps" | "type">>,
 ): Session {
   return mapSet(s, exIndex, setIndex, (x) => ({ ...x, ...patch }));
+}
+
+/** Record how many reps were left on the exercise's last done work set. */
+export function setEffort(s: Session, exIndex: number, rir: number): Session {
+  return {
+    ...s,
+    exercises: s.exercises.map((ex, i) => {
+      if (i !== exIndex) return ex;
+      let last = -1;
+      ex.sets.forEach((x, j) => {
+        if (x.done && x.type !== "warmup") last = j;
+      });
+      if (last === -1) return ex;
+      return { ...ex, sets: ex.sets.map((x, j) => (j === last ? { ...x, rir } : x)) };
+    }),
+  };
+}
+
+/** The effort logged on the exercise's last done work set, if any. */
+export function loggedEffort(ex: SessionExercise): number | undefined {
+  const work = ex.sets.filter((x) => x.done && x.type !== "warmup");
+  return work[work.length - 1]?.rir;
 }
 
 /** Set the weight of every work set (not warm-ups) that hasn't been done yet. */
@@ -252,14 +312,21 @@ export function compareWith(s: Session, previous: Session | undefined): Comparis
 
 /* ---------- planning ---------- */
 
-/** The workout after the one done most recently (in plan order); first plan if none done yet. */
+/**
+ * The workout after the one done most recently (in plan order); first plan if none done yet.
+ * Workouts from a program rotate among themselves, and a program added since the
+ * last workout comes up next.
+ */
 export function nextWorkout(workouts: Workout[], completedNewestFirst: Session[]): Workout | undefined {
   const sorted = [...workouts].sort((a, b) => a.order - b.order);
   if (sorted.length === 0) return undefined;
   const lastWithPlan = completedNewestFirst.find((s) => s.workoutId && sorted.some((w) => w.id === s.workoutId));
   if (!lastWithPlan) return sorted[0];
-  const idx = sorted.findIndex((w) => w.id === lastWithPlan.workoutId);
-  return sorted[(idx + 1) % sorted.length];
+  const added = sorted.find((w) => w.programId && w.createdAt > lastWithPlan.startedAt);
+  if (added) return added;
+  const last = sorted.find((w) => w.id === lastWithPlan.workoutId)!;
+  const group = sorted.filter((w) => w.programId === last.programId);
+  return group[(group.indexOf(last) + 1) % group.length];
 }
 
 /** Monday-start week containing `now`, as local-midnight timestamps. */

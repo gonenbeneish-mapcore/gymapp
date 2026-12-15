@@ -64,6 +64,8 @@ export type Exercise = {
   videoUrl?: string;
   source?: { brand: string; model?: string };
   machine?: MachineSpec;
+  /** Done for time, not reps (e.g. a plank): the reps field holds seconds. */
+  timed?: boolean;
   builtIn: boolean;
 };
 
@@ -80,10 +82,19 @@ export type SetType = "normal" | "warmup" | "drop" | "failure";
 /** One planned set. With `repsMax`, the target is a range: `reps` to `repsMax` (e.g. 8–12). */
 export type PlannedSet = { kg: number; reps: number; repsMax?: number; type?: SetType };
 
+/** Reps in reserve: how many more good reps were left when the set stopped. */
+export type RirRange = { min: number; max: number };
+
 export type WorkoutExercise = {
   exerciseId: string;
   restSeconds?: number;
   sets: PlannedSet[];
+  /** How close to failure each work set should end, e.g. 1–2 reps left. */
+  targetRir?: RirRange;
+  /** Smallest weight jump for this exercise (e.g. 2 kg for dumbbells), used to find and raise the weight. */
+  stepKg?: number;
+  /** The working weight hasn't been found yet: the next workout finds it, starting from the planned kg. */
+  needsWeight?: boolean;
 };
 
 /** A saved workout plan (template). */
@@ -94,6 +105,8 @@ export type Workout = {
   restSeconds: number;
   exercises: WorkoutExercise[];
   createdAt: number;
+  /** Set when the workout came from a ready-made program; workouts of one program rotate together. */
+  programId?: string;
 };
 
 export type SessionSet = {
@@ -110,6 +123,8 @@ export type SessionSet = {
   targetReps?: number;
   /** Top of the plan's rep range for this set, when it has one. */
   targetRepsMax?: number;
+  /** Reps the user says were left in the tank when the set ended. */
+  rir?: number;
 };
 
 export type SessionExercise = {
@@ -118,6 +133,13 @@ export type SessionExercise = {
   exerciseId: string;
   restSeconds: number;
   sets: SessionSet[];
+  /** Copied from the plan. */
+  targetRir?: RirRange;
+  stepKg?: number;
+  /** Finding the working weight: light sets that go up until one feels right. */
+  calibrating?: boolean;
+  /** The working weight that was found (and saved to the plan). */
+  foundKg?: number;
 };
 
 /** A workout being done or already done. `endedAt` unset = in progress. */

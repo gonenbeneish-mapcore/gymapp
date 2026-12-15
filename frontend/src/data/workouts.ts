@@ -1,6 +1,7 @@
 import { db as defaultDb, newId, type GymDB } from "./db";
 import type { Workout } from "./types";
-import { newWorkout } from "../domain/workout";
+import { applyFoundWeight, newWorkout } from "../domain/workout";
+import { programWorkouts, type ProgramDef } from "../domain/program";
 
 /** Create an empty workout at the end of the rotation; returns its id. */
 export async function createWorkout(name = "New workout", db: GymDB = defaultDb): Promise<string> {
@@ -23,4 +24,25 @@ export async function updateWorkout(id: string, fn: (w: Workout) => Workout, db:
 /** Delete a plan. Past workouts done from it stay in history. */
 export async function deleteWorkout(id: string, db: GymDB = defaultDb): Promise<void> {
   await db.workouts.delete(id);
+}
+
+/** Save a found working weight into every plan still waiting for it. */
+export async function saveFoundWeight(exerciseId: string, kg: number, db: GymDB = defaultDb): Promise<void> {
+  await db.transaction("rw", db.workouts, async () => {
+    for (const w of await db.workouts.toArray()) {
+      const next = applyFoundWeight(w, exerciseId, kg);
+      if (next !== w) await db.workouts.put(next);
+    }
+  });
+}
+
+/** Add a ready-made program's workouts at the top of the list; returns their ids. */
+export async function addProgram(def: ProgramDef, db: GymDB = defaultDb, now = Date.now()): Promise<string[]> {
+  return db.transaction("rw", db.workouts, async () => {
+    const existing = await db.workouts.toArray();
+    const added = programWorkouts(def, newId, 0, now);
+    await db.workouts.bulkPut(existing.map((w) => ({ ...w, order: w.order + added.length })));
+    await db.workouts.bulkAdd(added);
+    return added.map((w) => w.id);
+  });
 }
