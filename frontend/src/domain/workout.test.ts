@@ -13,6 +13,7 @@ import {
   repsLabel,
   restLabel,
   setExerciseRest,
+  setFindWeight,
   setRepRange,
   sharedRepTarget,
   totalSets,
@@ -61,6 +62,21 @@ describe("workout edits", () => {
   it("starts a new exercise from what you last did, skipping warm-ups", () => {
     const w = addExercise(base(), "lat-pulldown", [doneSession("lat-pulldown", [[20, 12, true], [50, 10], [52.5, 8]])]);
     expect(w.exercises.at(-1)?.sets).toEqual([{ kg: 50, reps: 10 }, { kg: 52.5, reps: 8 }]);
+  });
+
+  it("finds the weight of a new exercise first when asked, but not one you've done before", () => {
+    expect(addExercise(base(), "lat-pulldown", [], { findWeight: true }).exercises.at(-1)?.needsWeight).toBe(true);
+    const known = addExercise(base(), "lat-pulldown", [doneSession("lat-pulldown", [[50, 10]])], { findWeight: true });
+    expect(known.exercises.at(-1)?.needsWeight).toBeUndefined();
+  });
+
+  it("turns finding the weight on and off, and typing a weight turns it off", () => {
+    const on = setFindWeight(base(), 0, true);
+    expect(on.exercises[0].needsWeight).toBe(true);
+    expect(exerciseSummary(on.exercises[0])).toContain("find weight");
+    expect(setFindWeight(on, 0, false).exercises[0]).not.toHaveProperty("needsWeight");
+    expect(editPlannedSet(on, 0, 0, { kg: 50 }).exercises[0]).not.toHaveProperty("needsWeight");
+    expect(editPlannedSet(on, 0, 0, { reps: 8 }).exercises[0].needsWeight).toBe(true);
   });
 
   it("moves exercises up and down, and ignores moves past the ends", () => {

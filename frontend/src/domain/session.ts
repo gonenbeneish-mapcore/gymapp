@@ -1,4 +1,5 @@
 import type { Session, SessionExercise, SessionSet, SetType, Workout } from "../data/types";
+import { calibrationStartKg } from "./calibrate";
 
 export const DEFAULT_REST_SECONDS = 90;
 
@@ -53,15 +54,16 @@ export function createSessionFromWorkout(
     };
     if (we.targetRir) base.targetRir = we.targetRir;
     if (we.stepKg) base.stepKg = we.stepKg;
-    if (we.needsWeight && !prev) {
+    if (we.needsWeight) {
       // Find the working weight: one light set at the bottom of the range, then more as needed.
       const planned = we.sets.find((s) => s.type !== "warmup") ?? we.sets[0];
+      const lastKg = prevDone.length ? Math.max(...prevDone.filter((x) => x.type !== "warmup").map((x) => x.kg), 0) : undefined;
       return {
         ...base,
         calibrating: true,
         sets: [
           {
-            kg: planned?.kg ?? 0,
+            kg: calibrationStartKg(lastKg, planned?.kg ?? 0, we.stepKg ?? 2.5),
             reps: planned?.reps ?? 10,
             type: "warmup" as const,
             done: false,

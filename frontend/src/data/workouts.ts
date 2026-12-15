@@ -26,11 +26,19 @@ export async function deleteWorkout(id: string, db: GymDB = defaultDb): Promise<
   await db.workouts.delete(id);
 }
 
-/** Save a found working weight into every plan still waiting for it. */
-export async function saveFoundWeight(exerciseId: string, kg: number, db: GymDB = defaultDb): Promise<void> {
+/**
+ * Save a found working weight into every plan still waiting for it, and into
+ * `workoutId` (the workout it was found in) either way.
+ */
+export async function saveFoundWeight(
+  exerciseId: string,
+  kg: number,
+  workoutId?: string,
+  db: GymDB = defaultDb,
+): Promise<void> {
   await db.transaction("rw", db.workouts, async () => {
     for (const w of await db.workouts.toArray()) {
-      const next = applyFoundWeight(w, exerciseId, kg);
+      const next = applyFoundWeight(w, exerciseId, kg, w.id === workoutId);
       if (next !== w) await db.workouts.put(next);
     }
   });

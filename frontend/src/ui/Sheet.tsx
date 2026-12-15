@@ -39,10 +39,13 @@ export function Sheet({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="relative w-full max-w-md animate-sheet rounded-t-[28px] bg-surface px-5 pt-2.5 pb-[calc(20px+env(safe-area-inset-bottom))] shadow-float"
+        className="relative flex max-h-[90dvh] w-full max-w-md animate-sheet flex-col rounded-t-[28px] bg-surface pt-2.5 shadow-float"
       >
-        <div className="mx-auto mb-3 h-[5px] w-10 rounded-full bg-surface-3" />
-        {children}
+        <div className="mx-auto mb-3 h-[5px] w-10 shrink-0 rounded-full bg-surface-3" />
+        {/* Long content scrolls inside the sheet; the strip of backdrop above it still closes it. */}
+        <div className="min-h-0 overflow-y-auto overscroll-contain px-5 pb-[calc(20px+env(safe-area-inset-bottom))]">
+          {children}
+        </div>
       </div>
     </div>,
     document.body,

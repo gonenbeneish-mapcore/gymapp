@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
+import { Button } from "../ui/Button";
 
 /** How the 3-day beginner program works, in short. Shown from the Train tab. */
-export function ProgramInfo() {
+export function ProgramInfo({ onDone }: { onDone: () => void }) {
   return (
     <div className="flex flex-col gap-4 text-[15px] leading-relaxed text-ink-2">
       <div>
@@ -51,6 +52,9 @@ export function ProgramInfo() {
         extension, shoulder press, seated row and biceps curl machines, and the plate-loaded seated calf raise. The squat
         starts as a goblet squat while you learn it.
       </Part>
+      <Button size="lg" block onClick={onDone}>
+        Got it
+      </Button>
     </div>
   );
 }

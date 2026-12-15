@@ -6,7 +6,14 @@ import { discardSession, finishSession, saveSetup, updateSession } from "../data
 import { saveFoundWeight } from "../data/workouts";
 import { advise, stepsFor, targetOf } from "../domain/coach";
 import { adviceText, rirLabel } from "../domain/coachText";
-import { answerCalibration, awaitingCalibrationAnswer, defaultStepKg, type Effort } from "../domain/calibrate";
+import {
+  answerCalibration,
+  awaitingCalibrationAnswer,
+  calibrationStartKg,
+  defaultStepKg,
+  startFindingWeight,
+  type Effort,
+} from "../domain/calibrate";
 import type { Session, SessionSet } from "../data/types";
 import {
   addSet,
@@ -142,7 +149,17 @@ function ActiveSession({
       const r = answerCalibration(s, cur, answer, step);
       found = r.found;
       return r.session;
-    }).then(() => (found !== undefined ? saveFoundWeight(exerciseId, found) : undefined));
+    }).then(() => (found !== undefined ? saveFoundWeight(exerciseId, found, session.workoutId) : undefined));
+  }
+
+  // Before the first set, any weighted exercise can switch to finding its weight.
+  const canFind = !!ex && !!info && !ex.calibrating && info.equipment !== "bodyweight" && !ex.sets.some((x) => x.done);
+  function onFindWeight() {
+    if (!ex || !info) return;
+    const step = ex.stepKg ?? defaultStepKg(info.equipment);
+    const lastKg = Math.max(0, ...ex.sets.filter((x) => x.type !== "warmup").map((x) => x.prevKg ?? x.kg));
+    const startKg = calibrationStartKg(lastKg, 0, step);
+    void update((s) => startFindingWeight(s, cur, startKg));
   }
 
   function onEffort(rir: number | undefined) {
@@ -244,6 +261,11 @@ function ActiveSession({
                 </>
               ) : null}
             </div>
+          ) : null}
+          {canFind ? (
+            <button type="button" onClick={onFindWeight} className="mt-1 h-9 text-sm font-semibold text-accent-text">
+              Not sure of the weight? Find it
+            </button>
           ) : null}
         </section>
 

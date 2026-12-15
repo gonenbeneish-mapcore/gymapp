@@ -99,3 +99,30 @@ export function awaitingCalibrationAnswer(sets: SessionSet[]): boolean {
   const last = sets[sets.length - 1];
   return !!last && last.done && last.rir === undefined;
 }
+
+/**
+ * Where weight-finding starts: about 60% of the last working weight when there
+ * is one, else the planned weight, and at least one step.
+ */
+export function calibrationStartKg(lastKg: number | undefined, plannedKg: number, stepKg: number): number {
+  if (lastKg && lastKg > 0) return Math.max(stepKg, Math.floor((lastKg * 0.6) / stepKg + 1e-9) * stepKg);
+  return plannedKg > 0 ? plannedKg : stepKg;
+}
+
+/** Switch an exercise that hasn't started yet to weight-finding: one light set at the bottom of its range. */
+export function startFindingWeight(s: Session, exIndex: number, startKg: number): Session {
+  return {
+    ...s,
+    exercises: s.exercises.map((ex, i) => {
+      if (i !== exIndex) return ex;
+      const work = ex.sets.filter((x) => x.type !== "warmup");
+      const first = work[0] ?? ex.sets[0];
+      const lo = first?.targetReps ?? first?.reps ?? 10;
+      const set: SessionSet = { kg: startKg, reps: lo, type: "warmup", done: false, targetReps: lo };
+      if (first?.targetRepsMax) set.targetRepsMax = first.targetRepsMax;
+      const next = { ...ex, calibrating: true, sets: [set] };
+      delete next.foundKg;
+      return next;
+    }),
+  };
+}
