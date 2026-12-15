@@ -186,6 +186,14 @@ describe("planning", () => {
     expect(days[0].getDay()).toBe(1);
     expect(days[6].getDate()).toBe(8);
   });
+
+  it("weeks can start on Sunday", () => {
+    const days = weekDays(new Date(2026, 10, 6), 0); // Friday 6 Nov 2026
+    expect(days[0].getDate()).toBe(1);
+    expect(days[0].getDay()).toBe(0);
+    expect(days[6].getDate()).toBe(7);
+    expect(weekDays(new Date(2026, 10, 1), 0)[0].getDate()).toBe(1); // a Sunday is its own week's start
+  });
 });
 
 describe("applyWeight", () => {

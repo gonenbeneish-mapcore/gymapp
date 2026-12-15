@@ -25,10 +25,13 @@ export function dateLabel(value: string, today: string): string {
   return pretty;
 }
 
-/** "2026-11" → the weeks of that month, Monday first; days outside the month are null. */
-export function monthGrid(year: number, month: number): (string | null)[][] {
+/**
+ * "2026-11" → the weeks of that month, starting on `firstDay` (0 Sunday, 1 Monday);
+ * days outside the month are null.
+ */
+export function monthGrid(year: number, month: number, firstDay = 1): (string | null)[][] {
   const first = new Date(year, month, 1);
-  const lead = (first.getDay() + 6) % 7; // Monday = 0
+  const lead = (first.getDay() - firstDay + 7) % 7;
   const days = new Date(year, month + 1, 0).getDate();
   const cells: (string | null)[] = Array.from({ length: lead }, () => null);
   for (let d = 1; d <= days; d++) cells.push(toDateInput(new Date(year, month, d).getTime()));

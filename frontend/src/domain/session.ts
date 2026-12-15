@@ -331,11 +331,10 @@ export function nextWorkout(workouts: Workout[], completedNewestFirst: Session[]
   return group[(group.indexOf(last) + 1) % group.length];
 }
 
-/** Monday-start week containing `now`, as local-midnight timestamps. */
-export function weekDays(now: Date): Date[] {
+/** The week containing `now`, starting on `firstDay` (0 Sunday, 1 Monday), as local midnights. */
+export function weekDays(now: Date, firstDay = 1): Date[] {
   const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const mondayOffset = (d.getDay() + 6) % 7;
-  d.setDate(d.getDate() - mondayOffset);
+  d.setDate(d.getDate() - ((d.getDay() - firstDay + 7) % 7));
   return Array.from({ length: 7 }, (_, i) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + i));
 }
 

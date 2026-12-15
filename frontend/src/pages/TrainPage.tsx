@@ -14,6 +14,7 @@ import { BEGINNER_3DAY, programStatus, type ProgramStatus } from "../domain/prog
 import { ProgramInfo } from "./ProgramInfo";
 import type { Exercise, Session, Workout } from "../data/types";
 import { doneSetCount, nextWorkout, sameDay, volume, weekDays } from "../domain/session";
+import { getWeekStart } from "../lib/weekStart";
 import { MUSCLE_LABEL } from "../domain/labels";
 import { clock, shortDate, thousands } from "../domain/format";
 import { exerciseSummary } from "../domain/workout";
@@ -83,7 +84,7 @@ export function TrainPage() {
   );
 
   const today = new Date();
-  const days = weekDays(today);
+  const days = weekDays(today, getWeekStart());
   const thisWeek = (completed ?? []).filter((s) => s.startedAt >= days[0].getTime());
 
   async function start(w: Workout) {
