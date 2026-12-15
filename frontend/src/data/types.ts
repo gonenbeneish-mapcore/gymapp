@@ -40,8 +40,10 @@ export type MachineSpec = {
   plateKg?: number;
   /** Loaded with weight plates on each arm instead of a pin-selected stack. */
   plateLoaded?: boolean;
-  /** What each arm weighs with no plates on (from the machine's placard). */
+  /** What each arm weighs with no plates on (from the machine's placard), or the whole lever when there's one horn. */
   emptyKgPerSide?: number;
+  /** Plates all go on one horn (e.g. a calf raise), not on two separate arms. */
+  oneHorn?: boolean;
   /** What can be adjusted before a set; [] = nothing to adjust. */
   adjust?: string[];
 };

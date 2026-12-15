@@ -78,6 +78,7 @@ function ActiveSession({
           addOnKg: info.machine?.addOnKg,
           stackKg: info.machine?.stackKg,
           plateLoaded: info.machine?.plateLoaded,
+          oneHorn: info.machine?.oneHorn,
         })
       : null;
   const firstOpen = ex ? ex.sets.findIndex((s) => !s.done) : -1;
@@ -216,7 +217,9 @@ function ActiveSession({
                     ? " Flip the add-on lever."
                     : hint.next.how === "plate"
                       ? info?.machine?.plateLoaded
-                        ? " Add a small plate to each arm."
+                        ? info.machine.oneHorn
+                          ? " Add one small plate."
+                          : " Add a small plate to each arm."
                         : " Move the pin one plate down."
                       : ""}
               </div>
