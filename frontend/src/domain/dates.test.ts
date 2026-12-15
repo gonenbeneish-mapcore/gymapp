@@ -27,6 +27,12 @@ describe("month grid", () => {
     expect(weeks.flat().filter(Boolean)).toHaveLength(30);
   });
 
+  it("starts weeks on Sunday when asked", () => {
+    const weeks = monthGrid(2026, 10, 0);
+    expect(weeks[0]).toEqual(["2026-11-01", "2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05", "2026-11-06", "2026-11-07"]);
+    expect(weeks.at(-1)).toEqual(["2026-11-29", "2026-11-30", null, null, null, null, null]);
+  });
+
   it("handles leap years and moving across years", () => {
     expect(monthGrid(2028, 1).flat().filter(Boolean)).toHaveLength(29);
     expect(shiftMonth(2026, 0, -1)).toEqual({ year: 2025, month: 11 });

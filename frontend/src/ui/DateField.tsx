@@ -3,8 +3,9 @@ import clsx from "clsx";
 import { CalendarIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from "./icons";
 import { Sheet } from "./Sheet";
 import { dateLabel, fromDateInput, monthGrid, shiftMonth, toDateInput } from "../domain/dates";
+import { getWeekStart } from "../lib/weekStart";
 
-const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 /**
  * A date shown as a chip. Tapping it opens our own month calendar in a sheet,
@@ -74,6 +75,7 @@ function Calendar({
 }) {
   const start = fromDateInput(value);
   const [view, setView] = useState({ year: start.getFullYear(), month: start.getMonth() });
+  const firstDay = getWeekStart();
   const [mode, setMode] = useState<Mode>("days");
   const maxDate = fromDateInput(max);
   const maxYear = maxDate.getFullYear();
@@ -160,13 +162,13 @@ function Calendar({
 
       <div role="grid" aria-label={title} className="flex flex-col gap-1">
         <div role="row" className="grid grid-cols-7 text-center text-xs font-semibold text-ink-3">
-          {WEEKDAYS.map((d) => (
+          {[...WEEKDAYS.slice(firstDay), ...WEEKDAYS.slice(0, firstDay)].map((d) => (
             <span key={d} role="columnheader" aria-label={d}>
               {d[0]}
             </span>
           ))}
         </div>
-        {monthGrid(view.year, view.month).map((week, i) => (
+        {monthGrid(view.year, view.month, firstDay).map((week, i) => (
           <div key={i} role="row" className="grid grid-cols-7 gap-1">
             {week.map((day, j) => {
               if (!day) return <span key={j} role="gridcell" />;

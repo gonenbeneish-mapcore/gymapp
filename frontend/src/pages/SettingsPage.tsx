@@ -14,12 +14,14 @@ import {
   type AccentId,
   type ThemePref,
 } from "../lib/appearance";
+import { getWeekStart, saveWeekStart, type WeekStart } from "../lib/weekStart";
 import { BackupSection } from "./BackupSection";
 import { BodySection } from "./BodySection";
 
 export function SettingsPage() {
   const [theme, setTheme] = useState<ThemePref>(getTheme);
   const [accent, setAccent] = useState<AccentId>(getAccent);
+  const [weekStart, setWeekStart] = useState<WeekStart>(getWeekStart);
 
   return (
     <Screen withTabBar={false}>
@@ -34,6 +36,25 @@ export function SettingsPage() {
       <BodySection />
 
       <BackupSection />
+
+      <Section title="Calendar">
+        <div className="flex items-center justify-between gap-3 rounded-panel bg-surface p-4">
+          <span className="text-base font-medium">Week starts on</span>
+          <Segmented
+            label="Week starts on"
+            value={String(weekStart) as "0" | "1"}
+            onChange={(v) => {
+              const day = Number(v) as WeekStart;
+              setWeekStart(day);
+              saveWeekStart(day);
+            }}
+            options={[
+              { value: "0", label: "Sunday" },
+              { value: "1", label: "Monday" },
+            ]}
+          />
+        </div>
+      </Section>
 
       <Section title="Look">
         <div className="flex flex-col gap-4 rounded-panel bg-surface p-4">
