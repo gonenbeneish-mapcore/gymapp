@@ -1,7 +1,6 @@
 import { db, newId } from "./db";
 import type { ExerciseNote, Session } from "./types";
 import { createSessionFromWorkout } from "../domain/session";
-import { saveFoundWeight } from "./workouts";
 
 export async function getActiveSession(): Promise<Session | undefined> {
   return db.sessions.filter((s) => s.endedAt == null).first();
@@ -35,17 +34,7 @@ export async function updateSession(id: string, fn: (s: Session) => Session): Pr
   });
 }
 
-/**
- * End the workout. Any plan still waiting to find an exercise's weight takes the
- * weight just used (weight-finding runs save theirs as soon as it's found).
- */
 export async function finishSession(id: string): Promise<void> {
-  // Plans first: ending the session is what the screen reacts to.
-  const s = await db.sessions.get(id);
-  for (const ex of s?.exercises ?? []) {
-    const work = ex.sets.filter((x) => x.done && x.type !== "warmup" && x.kg > 0);
-    if (!ex.calibrating && work.length) await saveFoundWeight(ex.exerciseId, Math.max(...work.map((x) => x.kg)));
-  }
   await updateSession(id, (s) => ({ ...s, endedAt: Date.now(), restEndsAt: null }));
 }
 

@@ -16,6 +16,7 @@ import type { Exercise, PlannedSet, Workout } from "../data/types";
 import {
   REST_CHOICES,
   addExercise,
+  setFindWeight,
   addPlannedSet,
   editPlannedSet,
   exerciseSummary,
@@ -201,6 +202,34 @@ function Editor({ workout: w }: { workout: Workout }) {
                     <span className="font-semibold">Rest between sets</span>
                     <span className="font-display font-bold tabular text-ink-2">{restLabel(rest)}</span>
                   </button>
+                  {info?.equipment !== "bodyweight" ? (
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={!!x.needsWeight}
+                      onClick={() => edit((y) => setFindWeight(y, i, !x.needsWeight))}
+                      className="flex min-h-11 items-center justify-between gap-3 rounded-xl bg-surface-2 px-3.5 py-2 text-left text-sm"
+                    >
+                      <span>
+                        <span className="block font-semibold">Find the weight next workout</span>
+                        <span className="block text-[12px] text-ink-3">Starts light and goes up until 3–4 reps are left</span>
+                      </span>
+                      <span
+                        aria-hidden="true"
+                        className={clsx(
+                          "flex h-[26px] w-[44px] shrink-0 items-center rounded-full p-[3px] transition-colors",
+                          x.needsWeight ? "bg-accent" : "bg-surface-3",
+                        )}
+                      >
+                        <span
+                          className={clsx(
+                            "h-5 w-5 rounded-full bg-white shadow transition-transform",
+                            x.needsWeight && "translate-x-[18px]",
+                          )}
+                        />
+                      </span>
+                    </button>
+                  ) : null}
                   <div className="flex items-center gap-2 pt-1">
                     <SmallButton
                       label="Move up"
@@ -374,7 +403,7 @@ function Editor({ workout: w }: { workout: Workout }) {
           onClose={() => setPicking(false)}
           onPick={(e) => {
             setPicking(false);
-            edit((y) => addExercise(y, e.id, completed ?? []));
+            edit((y) => addExercise(y, e.id, completed ?? [], { findWeight: e.equipment !== "bodyweight" }));
             setOpen(w.exercises.length);
           }}
         />

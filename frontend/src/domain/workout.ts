@@ -17,14 +17,32 @@ export function renameWorkout(w: Workout, name: string): Workout {
 
 /**
  * Add an exercise at the end. Its sets start from what you last did on it
- * (so a new plan begins at your real weights), otherwise 3 × 10 at 0 kg.
+ * (so a new plan begins at your real weights), otherwise 3 × 10 at 0 kg, and,
+ * with `findWeight`, the next workout finds its weight first.
  */
-export function addExercise(w: Workout, exerciseId: string, completedNewestFirst: Session[] = []): Workout {
+export function addExercise(
+  w: Workout,
+  exerciseId: string,
+  completedNewestFirst: Session[] = [],
+  opts: { findWeight?: boolean } = {},
+): Workout {
   const last = lastPerformance(exerciseId, completedNewestFirst)?.sets.filter((s) => s.done && s.type !== "warmup");
   const sets: PlannedSet[] = last?.length
     ? last.map((s) => ({ kg: s.kg, reps: s.reps }))
     : Array.from({ length: DEFAULT_SETS }, () => ({ kg: 0, reps: DEFAULT_REPS }));
-  return { ...w, exercises: [...w.exercises, { exerciseId, sets }] };
+  const added: WorkoutExercise = { exerciseId, sets };
+  if (!last?.length && opts.findWeight) added.needsWeight = true;
+  return { ...w, exercises: [...w.exercises, added] };
+}
+
+/** Turn "find the weight next workout" on or off for one exercise. */
+export function setFindWeight(w: Workout, exIndex: number, on: boolean): Workout {
+  return mapExercise(w, exIndex, (x) => {
+    const next: WorkoutExercise = { ...x };
+    if (on) next.needsWeight = true;
+    else delete next.needsWeight;
+    return next;
+  });
 }
 
 export function removeExercise(w: Workout, index: number): Workout {
@@ -68,13 +86,17 @@ export function editPlannedSet(w: Workout, exIndex: number, setIndex: number, pa
   });
 }
 
-/** Give every planned work set of `exerciseId` the found weight, and stop asking to find it. */
-export function applyFoundWeight(w: Workout, exerciseId: string, kg: number): Workout {
-  if (!w.exercises.some((x) => x.exerciseId === exerciseId && x.needsWeight)) return w;
+/**
+ * Give every planned work set of `exerciseId` that's waiting for it the found weight,
+ * and stop asking to find it. With `always`, it's saved even if the plan wasn't waiting.
+ */
+export function applyFoundWeight(w: Workout, exerciseId: string, kg: number, always = false): Workout {
+  const takes = (x: WorkoutExercise) => x.exerciseId === exerciseId && (always || x.needsWeight);
+  if (!w.exercises.some(takes)) return w;
   return {
     ...w,
     exercises: w.exercises.map((x) => {
-      if (x.exerciseId !== exerciseId || !x.needsWeight) return x;
+      if (!takes(x)) return x;
       const next: WorkoutExercise = { ...x, sets: x.sets.map((s) => (s.type === "warmup" ? s : { ...s, kg })) };
       delete next.needsWeight;
       return next;

@@ -247,6 +247,16 @@ describe("programs and effort", () => {
     expect(later.exercises[0].sets[0]).toMatchObject({ kg: 25, prevKg: undefined });
   });
 
+  it("finds the weight again from about 60% of last time when asked", () => {
+    const w: Workout = {
+      ...plan("a", "A", 0),
+      exercises: [{ exerciseId: "chest-press", sets: [{ kg: 45, reps: 8, repsMax: 12 }], stepKg: 5, needsWeight: true }],
+    };
+    const s = createSessionFromWorkout(w, [done("x", "a", 5, [[50, 10]])], "s", 9);
+    expect(s.exercises[0].calibrating).toBe(true);
+    expect(s.exercises[0].sets).toEqual([{ kg: 30, reps: 8, type: "warmup", done: false, targetReps: 8, targetRepsMax: 12 }]);
+  });
+
   it("records effort on the last done work set", () => {
     let s = createSessionFromWorkout(plan("w", "W", 0), [], "s", 0);
     s = toggleSet(toggleSet(s, 0, 0, 1), 0, 1, 2);

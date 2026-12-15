@@ -41,7 +41,7 @@ describe("programs", () => {
     expect(all.map((w) => w.id)).toEqual([...ids, own]);
     expect(all[0]).toMatchObject({ name: "Full Body A", programId: "beginner-3day", createdAt: 10 });
 
-    await saveFoundWeight("seated-leg-curl", 32.5, db);
+    await saveFoundWeight("seated-leg-curl", 32.5, undefined, db);
     const [a, , c] = await Promise.all(ids.map((id) => db.workouts.get(id)));
     for (const w of [a!, c!]) {
       const curl = w.exercises.find((x) => x.exerciseId === "seated-leg-curl")!;
@@ -49,5 +49,11 @@ describe("programs", () => {
       expect(curl.sets.map((s) => s.kg)).toEqual([32.5, 32.5]);
     }
     expect(a!.exercises.find((x) => x.exerciseId === "lat-pulldown")!.needsWeight).toBe(true);
+
+    // A weight found mid-workout is saved to that workout's plan even if it wasn't waiting.
+    const mine = await createWorkout("Legs", db);
+    await updateWorkout(mine, (w) => addExercise(w, "leg-press"), db);
+    await saveFoundWeight("leg-press", 90, mine, db);
+    expect((await db.workouts.get(mine))!.exercises[0].sets.map((s) => s.kg)).toEqual([90, 90, 90]);
   });
 });
