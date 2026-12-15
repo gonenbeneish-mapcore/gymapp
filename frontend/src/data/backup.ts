@@ -25,6 +25,8 @@ export type Backup = {
 const setType = z.enum(["normal", "warmup", "drop", "failure"]);
 const muscle = z.enum(["chest", "back", "shoulders", "biceps", "triceps", "quads", "hamstrings", "glutes", "calves", "adductors", "core"]);
 
+const rirRange = z.object({ min: z.number(), max: z.number() });
+
 const workoutSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -36,8 +38,12 @@ const workoutSchema = z.object({
       exerciseId: z.string(),
       restSeconds: z.number().optional(),
       sets: z.array(z.object({ kg: z.number(), reps: z.number(), repsMax: z.number().optional(), type: setType.optional() })),
+      targetRir: rirRange.optional(),
+      stepKg: z.number().optional(),
+      needsWeight: z.boolean().optional(),
     }),
   ),
+  programId: z.string().optional(),
 });
 
 const sessionSchema = z.object({
@@ -68,8 +74,13 @@ const sessionSchema = z.object({
           targetKg: z.number().optional(),
           targetReps: z.number().optional(),
           targetRepsMax: z.number().optional(),
+          rir: z.number().optional(),
         }),
       ),
+      targetRir: rirRange.optional(),
+      stepKg: z.number().optional(),
+      calibrating: z.boolean().optional(),
+      foundKg: z.number().optional(),
     }),
   ),
 });
@@ -87,6 +98,7 @@ const exerciseSchema = z.object({
   image: z.string().optional(),
   videoUrl: z.string().optional(),
   source: z.object({ brand: z.string(), model: z.string().optional() }).optional(),
+  timed: z.boolean().optional(),
   machine: z
     .object({
       stackKg: z.number().optional(),

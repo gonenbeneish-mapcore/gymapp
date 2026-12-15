@@ -9,7 +9,9 @@ import { Sheet } from "../ui/Sheet";
 import { CheckIcon, PlayIcon, PlusIcon, SlidersIcon } from "../ui/icons";
 import { useActiveSession, useCompletedSessions, useExerciseMap, useWorkouts } from "../data/hooks";
 import { startWorkout } from "../data/sessions";
-import { createWorkout } from "../data/workouts";
+import { addProgram, createWorkout } from "../data/workouts";
+import { BEGINNER_3DAY, programStatus, type ProgramStatus } from "../domain/program";
+import { ProgramInfo } from "./ProgramInfo";
 import type { Exercise, Session, Workout } from "../data/types";
 import { doneSetCount, nextWorkout, sameDay, volume, weekDays } from "../domain/session";
 import { MUSCLE_LABEL } from "../domain/labels";
@@ -18,9 +20,12 @@ import { exerciseSummary } from "../domain/workout";
 import { useNow } from "../lib/useNow";
 import { BackupReminder } from "./BackupReminder";
 
-/** Two-letter tile label from the first word: Push → Ph, Pull → Pl, Leg → Lg. */
+/** Tile label: a single-letter last word ("Full Body A" → A), else two letters from the first word (Push → Ph). */
 function initials(name: string) {
-  const word = name.trim().split(/\s+/)[0] ?? "";
+  const words = name.trim().split(/\s+/);
+  const last = words[words.length - 1] ?? "";
+  if (words.length > 1 && last.length === 1) return last.toUpperCase();
+  const word = words[0] ?? "";
   if (word.length < 2) return word.toUpperCase();
   return word[0].toUpperCase() + word[word.length - 1].toLowerCase();
 }
@@ -63,6 +68,13 @@ export function TrainPage() {
   const active = useActiveSession();
   const [preview, setPreview] = useState<Workout | null>(null);
   const [starting, setStarting] = useState(false);
+  const [infoOpen, setInfoOpen] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [now] = useState(() => Date.now());
+
+  const program = (workouts ?? []).filter((w) => w.programId === BEGINNER_3DAY.id);
+  const others = (workouts ?? []).filter((w) => w.programId !== BEGINNER_3DAY.id);
+  const status = program.length && completed ? programStatus(program, completed, now) : undefined;
 
   const next = useMemo(
     () => (workouts && completed ? nextWorkout(workouts, completed) : undefined),
@@ -181,9 +193,28 @@ export function TrainPage() {
         </div>
       </Section>
 
+      {program.length ? (
+        <Section
+          title={BEGINNER_3DAY.name}
+          action={
+            <button type="button" onClick={() => setInfoOpen(true)} className="h-11 text-[15px] font-semibold text-accent-text">
+              How it works
+            </button>
+          }
+          className="animate-rise [animation-delay:.16s]"
+        >
+          {status ? <p className="-mt-1 mb-2 text-sm text-ink-2">{statusLine(status)}</p> : null}
+          <GroupedList>
+            {program.map((w) => (
+              <WorkoutRow key={w.id} w={w} completed={completed} onOpen={() => setPreview(w)} />
+            ))}
+          </GroupedList>
+        </Section>
+      ) : null}
+
       {workouts ? (
         <Section
-          title="Your workouts"
+          title={program.length ? "Other workouts" : "Your workouts"}
           action={
             <button
               type="button"
@@ -201,23 +232,49 @@ export function TrainPage() {
               No workouts yet. Tap New to make your first plan.
             </p>
           ) : null}
-          <GroupedList>
-            {workouts.map((w) => {
-              const last = completed ? lastDone(w, completed) : undefined;
-              return (
-                <ListRow
-                  key={w.id}
-                  leading={<Tile>{initials(w.name)}</Tile>}
-                  title={w.name}
-                  subtitle={`${plural(w.exercises.length, "exercise")} · ${last ? `last ${shortDate(last)}` : "not done yet"}`}
-                  chevron
-                  onClick={() => setPreview(w)}
-                />
-              );
-            })}
-          </GroupedList>
+          {others.length ? (
+            <GroupedList>
+              {others.map((w) => (
+                <WorkoutRow key={w.id} w={w} completed={completed} onOpen={() => setPreview(w)} />
+              ))}
+            </GroupedList>
+          ) : null}
         </Section>
       ) : null}
+
+      {workouts && !program.length ? (
+        <Section title="Programs" className="animate-rise [animation-delay:.24s]">
+          <div className="flex flex-col gap-3 rounded-panel bg-surface p-4">
+            <div>
+              <h3 className="font-display text-xl font-bold">{BEGINNER_3DAY.name}</h3>
+              <p className="mt-1 text-sm text-ink-2">{BEGINNER_3DAY.summary}</p>
+            </div>
+            <div className="flex gap-2">
+              <Button
+                block
+                disabled={adding}
+                onClick={async () => {
+                  setAdding(true);
+                  try {
+                    await addProgram(BEGINNER_3DAY);
+                  } finally {
+                    setAdding(false);
+                  }
+                }}
+              >
+                Add to my workouts
+              </Button>
+              <Button variant="secondary" onClick={() => setInfoOpen(true)}>
+                How it works
+              </Button>
+            </div>
+          </div>
+        </Section>
+      ) : null}
+
+      <Sheet open={infoOpen} onClose={() => setInfoOpen(false)} title="How the program works">
+        {infoOpen ? <ProgramInfo /> : null}
+      </Sheet>
 
       <Sheet open={!!preview} onClose={() => setPreview(null)} title={preview?.name ?? "Workout"}>
         {preview && exercises ? (
@@ -250,6 +307,29 @@ export function TrainPage() {
         ) : null}
       </Sheet>
     </Screen>
+  );
+}
+
+function statusLine(st: ProgramStatus): string {
+  const what = {
+    find: `finding your weights, ${plural(st.toFind, "exercise")} to go`,
+    settle: "settling the effort at your new weights",
+    lighter: "time for a lighter week: about half the sets, 4+ reps left",
+    progress: "add reps, then weight",
+  }[st.phase];
+  return st.week ? `Week ${st.week} · ${what}` : what.charAt(0).toUpperCase() + what.slice(1);
+}
+
+function WorkoutRow({ w, completed, onOpen }: { w: Workout; completed: Session[] | undefined; onOpen: () => void }) {
+  const last = completed ? lastDone(w, completed) : undefined;
+  return (
+    <ListRow
+      leading={<Tile>{initials(w.name)}</Tile>}
+      title={w.name}
+      subtitle={`${plural(w.exercises.length, "exercise")} · ${last ? `last ${shortDate(last)}` : "not done yet"}`}
+      chevron
+      onClick={onOpen}
+    />
   );
 }
 

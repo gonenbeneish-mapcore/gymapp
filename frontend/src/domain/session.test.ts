@@ -7,6 +7,8 @@ import {
   compareWith,
   createSessionFromWorkout,
   findRecords,
+  loggedEffort,
+  setEffort,
   withEntryKeys,
   nextOpenExercise,
   nextSetType,
@@ -195,5 +197,61 @@ describe("applyWeight", () => {
     const s = applyWeight(added, 0, 47.5);
     expect(s.exercises[0].sets.map((x) => x.kg)).toEqual([45, 45, 47.5]);
     expect(s.exercises[1].sets[0].kg).toBe(35);
+  });
+});
+
+describe("programs and effort", () => {
+  const prog = (id: string, order: number, createdAt: number): Workout => ({ ...plan(id, id, order), programId: "p", createdAt });
+
+  it("rotates program workouts among themselves, and puts a newly added program next", () => {
+    const own = [plan("push", "Push", 3), plan("pull", "Pull", 4)];
+    const program = [prog("a", 0, 100), prog("b", 1, 100), prog("c", 2, 100)];
+    const ws = [...own, ...program];
+    expect(nextWorkout(ws, [done("x", "pull", 50, [[1, 1]])])?.id).toBe("a");
+    expect(nextWorkout(ws, [done("y", "c", 200, [[1, 1]])])?.id).toBe("a");
+    expect(nextWorkout(ws, [done("y", "b", 200, [[1, 1]])])?.id).toBe("c");
+    expect(nextWorkout(ws, [done("y", "push", 200, [[1, 1]])])?.id).toBe("pull");
+  });
+
+  it("starts a weight-finding run for an exercise with no weight yet", () => {
+    const w: Workout = {
+      ...plan("a", "A", 0),
+      exercises: [
+        {
+          exerciseId: "lat-pulldown",
+          sets: [{ kg: 20, reps: 8, repsMax: 12 }, { kg: 20, reps: 8, repsMax: 12 }],
+          targetRir: { min: 1, max: 2 },
+          stepKg: 5,
+          needsWeight: true,
+        },
+      ],
+    };
+    const s = createSessionFromWorkout(w, [], "s", 1);
+    expect(s.exercises[0]).toEqual({
+      key: "s:0",
+      exerciseId: "lat-pulldown",
+      restSeconds: 90,
+      targetRir: { min: 1, max: 2 },
+      stepKg: 5,
+      calibrating: true,
+      sets: [{ kg: 20, reps: 8, type: "warmup", done: false, targetReps: 8, targetRepsMax: 12 }],
+    });
+    // A weight-finding run is not a starting point for the next workout...
+    const later = createSessionFromWorkout(
+      { ...w, exercises: [{ ...w.exercises[0], needsWeight: undefined, sets: [{ kg: 25, reps: 8, repsMax: 12 }] }] },
+      [{ ...s, endedAt: 2, exercises: [{ ...s.exercises[0], sets: [{ ...s.exercises[0].sets[0], done: true }] }] }],
+      "t",
+      3,
+    );
+    expect(later.exercises[0].calibrating).toBeUndefined();
+    expect(later.exercises[0].sets[0]).toMatchObject({ kg: 25, prevKg: undefined });
+  });
+
+  it("records effort on the last done work set", () => {
+    let s = createSessionFromWorkout(plan("w", "W", 0), [], "s", 0);
+    s = toggleSet(toggleSet(s, 0, 0, 1), 0, 1, 2);
+    s = setEffort(s, 0, 2);
+    expect(s.exercises[0].sets.map((x) => x.rir)).toEqual([undefined, 2]);
+    expect(loggedEffort(s.exercises[0])).toBe(2);
   });
 });

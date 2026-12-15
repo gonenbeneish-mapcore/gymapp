@@ -83,6 +83,7 @@ export const BODYWEIGHT: CatalogEntry[] = [
   {
     id: "plank",
     name: "Plank",
+    timed: true,
     equipment: "bodyweight",
     primary: ["core"],
     secondary: ["shoulders"],
@@ -98,6 +99,7 @@ export const BODYWEIGHT: CatalogEntry[] = [
   {
     id: "side-plank",
     name: "Side Plank",
+    timed: true,
     equipment: "bodyweight",
     primary: ["core"],
     secondary: ["glutes"],

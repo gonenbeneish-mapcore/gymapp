@@ -59,11 +59,27 @@ export function removePlannedSet(w: Workout, exIndex: number, setIndex: number):
   );
 }
 
+/** Typing a weight counts as having found it. */
 export function editPlannedSet(w: Workout, exIndex: number, setIndex: number, patch: Partial<PlannedSet>): Workout {
-  return mapExercise(w, exIndex, (x) => ({
-    ...x,
-    sets: x.sets.map((s, j) => (j === setIndex ? { ...s, ...patch } : s)),
-  }));
+  return mapExercise(w, exIndex, (x) => {
+    const next: WorkoutExercise = { ...x, sets: x.sets.map((s, j) => (j === setIndex ? { ...s, ...patch } : s)) };
+    if (patch.kg !== undefined) delete next.needsWeight;
+    return next;
+  });
+}
+
+/** Give every planned work set of `exerciseId` the found weight, and stop asking to find it. */
+export function applyFoundWeight(w: Workout, exerciseId: string, kg: number): Workout {
+  if (!w.exercises.some((x) => x.exerciseId === exerciseId && x.needsWeight)) return w;
+  return {
+    ...w,
+    exercises: w.exercises.map((x) => {
+      if (x.exerciseId !== exerciseId || !x.needsWeight) return x;
+      const next: WorkoutExercise = { ...x, sets: x.sets.map((s) => (s.type === "warmup" ? s : { ...s, kg })) };
+      delete next.needsWeight;
+      return next;
+    }),
+  };
 }
 
 /** Rest after each set of this exercise; `undefined` = the workout's default. */
@@ -137,7 +153,7 @@ export function exerciseSummary(x: WorkoutExercise): string {
     const hi = Math.max(...v);
     return (lo === hi ? fmt(lo) : `${fmt(lo)}–${fmt(hi)}`) + unit;
   };
-  const weight = Math.max(...kgs) > 0 ? ` · ${range(kgs, " kg")}` : "";
+  const weight = x.needsWeight ? " · find weight" : Math.max(...kgs) > 0 ? ` · ${range(kgs, " kg")}` : "";
   const target = sharedRepTarget(x);
   if (target && x.sets.every((s) => s.type !== "warmup")) return `${n} × ${repsLabel({ reps: target.min, repsMax: target.max })}${weight}`;
   const sameReps = Math.min(...reps) === Math.max(...reps);

@@ -1,7 +1,8 @@
 import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
 import { GymDB } from "./db";
-import { createWorkout, deleteWorkout, updateWorkout } from "./workouts";
+import { addProgram, createWorkout, deleteWorkout, saveFoundWeight, updateWorkout } from "./workouts";
+import { BEGINNER_3DAY } from "../domain/program";
 import { addExercise, renameWorkout } from "../domain/workout";
 
 let n = 0;
@@ -28,5 +29,25 @@ describe("saved workouts", () => {
     expect(w?.exercises.map((x) => x.exerciseId)).toEqual(["leg-press"]);
     await deleteWorkout(id, db);
     expect(await db.workouts.get(id)).toBeUndefined();
+  });
+});
+
+describe("programs", () => {
+  it("adds a program at the top and saves found weights into every plan waiting for one", async () => {
+    const db = freshDb();
+    const own = await createWorkout("Mine", db);
+    const ids = await addProgram(BEGINNER_3DAY, db, 10);
+    const all = await db.workouts.orderBy("order").toArray();
+    expect(all.map((w) => w.id)).toEqual([...ids, own]);
+    expect(all[0]).toMatchObject({ name: "Full Body A", programId: "beginner-3day", createdAt: 10 });
+
+    await saveFoundWeight("seated-leg-curl", 32.5, db);
+    const [a, , c] = await Promise.all(ids.map((id) => db.workouts.get(id)));
+    for (const w of [a!, c!]) {
+      const curl = w.exercises.find((x) => x.exerciseId === "seated-leg-curl")!;
+      expect(curl.needsWeight).toBeUndefined();
+      expect(curl.sets.map((s) => s.kg)).toEqual([32.5, 32.5]);
+    }
+    expect(a!.exercises.find((x) => x.exerciseId === "lat-pulldown")!.needsWeight).toBe(true);
   });
 });

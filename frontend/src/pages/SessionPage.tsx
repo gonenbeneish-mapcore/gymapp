@@ -2,15 +2,20 @@ import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import clsx from "clsx";
 import { useActiveSession, useCompletedSessions, useExerciseMap, useNotesMap } from "../data/hooks";
-import { addWeightHint } from "../domain/progression";
 import { discardSession, finishSession, saveSetup, updateSession } from "../data/sessions";
+import { saveFoundWeight } from "../data/workouts";
+import { advise, stepsFor, targetOf } from "../domain/coach";
+import { adviceText, rirLabel } from "../domain/coachText";
+import { answerCalibration, awaitingCalibrationAnswer, defaultStepKg, type Effort } from "../domain/calibrate";
 import type { Session, SessionSet } from "../data/types";
 import {
   addSet,
   adjustRest,
   applyWeight,
-  lastPerformance,
   doneSetCount,
+  loggedEffort,
+  performances,
+  setEffort,
   editSet,
   isExerciseComplete,
   nextOpenExercise,
@@ -27,6 +32,8 @@ import { Sheet } from "../ui/Sheet";
 import { Button } from "../ui/Button";
 
 type PadTarget = { exIndex: number; setIndex: number; field: "kg" | "reps" };
+
+const CALIBRATION_REST_MS = 60_000;
 
 export function SessionPage() {
   const session = useActiveSession();
@@ -61,26 +68,28 @@ function ActiveSession({
   const info = ex ? exercises.get(ex.exerciseId) : undefined;
   const setup = ex ? notes.get(ex.exerciseId)?.mySetup : undefined;
   const completed = useCompletedSessions();
-  // The plan's rep target for this exercise ("8–12"), and whether it's time to add weight.
-  const work = ex ? ex.sets.filter((x) => x.type !== "warmup" && x.targetReps != null) : [];
-  const target = work.length
-    ? (() => {
-        const lo = Math.min(...work.map((x) => x.targetReps!));
-        const hi = Math.max(...work.map((x) => x.targetRepsMax ?? x.targetReps!));
-        return hi > lo ? `${lo}–${hi}` : String(lo);
-      })()
-    : null;
-  const hint =
-    ex && info && completed
-      ? addWeightHint(ex, lastPerformance(ex.exerciseId, completed.filter((c) => c.id !== session.id)), {
-          equipment: info.equipment,
-          plateKg: notes.get(ex.exerciseId)?.plateKg ?? info.machine?.plateKg,
-          addOnKg: info.machine?.addOnKg,
-          stackKg: info.machine?.stackKg,
-          plateLoaded: info.machine?.plateLoaded,
-          oneHorn: info.machine?.oneHorn,
-        })
+  // The plan's target for this exercise ("8–12" reps, 1–2 left), and what to do this time.
+  const tgt = ex ? targetOf(ex) : null;
+  const unit = info?.timed ? "s" : "reps";
+  const target = tgt ? (tgt.hi ? `${tgt.lo}–${tgt.hi}` : String(tgt.lo)) : null;
+  const effortTarget = ex?.targetRir ? rirLabel(ex.targetRir) : null;
+  const todayKg = ex ? Math.max(0, ...ex.sets.filter((x) => x.type !== "warmup").map((x) => x.kg)) : 0;
+  const advice =
+    ex && info && completed && tgt && !ex.calibrating
+      ? advise(
+          tgt,
+          performances(ex.exerciseId, completed.filter((c) => c.id !== session.id)),
+          stepsFor(info, notes.get(ex.exerciseId), ex.stepKg),
+          todayKg,
+        )
       : null;
+  const tip = advice
+    ? adviceText(advice, { timed: info?.timed, plateLoaded: info?.machine?.plateLoaded, oneHorn: info?.machine?.oneHorn, target: tgt })
+    : null;
+  const askCalibration = !!ex?.calibrating && ex.foundKg == null && awaitingCalibrationAnswer(ex.sets);
+  const askEffort =
+    !!ex && !ex.calibrating && !!ex.targetRir && isExerciseComplete(ex) && loggedEffort(ex) === undefined &&
+    ex.sets.some((x) => x.type !== "warmup");
   const firstOpen = ex ? ex.sets.findIndex((s) => !s.done) : -1;
   const completeCount = session.exercises.filter(isExerciseComplete).length;
   const totalSets = session.exercises.reduce((n, x) => n + x.sets.length, 0);
@@ -106,13 +115,41 @@ function ActiveSession({
 
   function onToggle(setIndex: number) {
     void update((s) => {
-      let next = toggleSet(s, cur, setIndex, Date.now());
+      const now = Date.now();
+      let next = toggleSet(s, cur, setIndex, now);
       const nowDone = next.exercises[cur].sets[setIndex].done;
-      if (nowDone && isExerciseComplete(next.exercises[cur])) {
+      // Light weight-finding sets need about a minute's rest, not the full rest.
+      if (nowDone && next.exercises[cur].calibrating && next.restEndsAt != null) {
+        const ms = Math.min(CALIBRATION_REST_MS, next.exercises[cur].restSeconds * 1000);
+        next = { ...next, restEndsAt: now + ms, restTotalMs: ms };
+      }
+      // Exercises that ask "how did that feel?" move on once it's answered.
+      const asks = next.exercises[cur].calibrating || next.exercises[cur].targetRir;
+      if (nowDone && !asks && isExerciseComplete(next.exercises[cur])) {
         const n = nextOpenExercise(next, cur);
         if (n !== -1) next = { ...next, currentIndex: n };
       }
       return next;
+    });
+  }
+
+  function onCalibrate(answer: Effort) {
+    if (!ex || !info) return;
+    const step = ex.stepKg ?? defaultStepKg(info.equipment);
+    const exerciseId = ex.exerciseId;
+    let found: number | undefined;
+    void update((s) => {
+      const r = answerCalibration(s, cur, answer, step);
+      found = r.found;
+      return r.session;
+    }).then(() => (found !== undefined ? saveFoundWeight(exerciseId, found) : undefined));
+  }
+
+  function onEffort(rir: number | undefined) {
+    void update((s) => {
+      const next = rir === undefined ? s : setEffort(s, cur, rir);
+      const n = nextOpenExercise(next, cur);
+      return n === -1 ? next : { ...next, currentIndex: n };
     });
   }
 
@@ -193,49 +230,117 @@ function ActiveSession({
             <SlidersIcon size={14} className="text-ink-3" />
             {setup ?? <span className="text-ink-3">Add my setup (seat, pads…)</span>}
           </button>
-          {target ? (
+          {target && !ex.calibrating ? (
             <div className="mt-2 text-sm text-ink-2">
-              Aim for <strong className="font-semibold text-ink">{target} reps</strong> a set
+              Aim for{" "}
+              <strong className="font-semibold text-ink">
+                {target} {unit}
+              </strong>{" "}
+              a set
+              {effortTarget ? (
+                <>
+                  {" "}
+                  · stop with <strong className="font-semibold text-ink">{effortTarget} left</strong>
+                </>
+              ) : null}
             </div>
           ) : null}
         </section>
 
-        {hint ? (
+        {ex.calibrating ? (
+          <section aria-label="Find your working weight" className="rounded-[18px] bg-accent-soft px-4 py-3 text-sm animate-rise">
+            {ex.foundKg != null ? (
+              <>
+                <div className="font-bold text-accent-text">Working weight: {kg(ex.foundKg)} kg</div>
+                <div className="mt-0.5 text-ink-2">Saved to your plan. Next time you'll do all the sets at this weight.</div>
+              </>
+            ) : (
+              <>
+                <div className="font-bold text-accent-text">Find your working weight</div>
+                <div className="mt-0.5 text-ink-2">
+                  Do {tgt?.lo ?? "a few"} reps at a light weight, tick the set, and say how it felt. Go up until{" "}
+                  {tgt?.lo ?? "those"} clean reps leave about 3–4 more in the tank.
+                </div>
+              </>
+            )}
+          </section>
+        ) : tip ? (
           <section
-            aria-label="Time to add weight"
-            className="flex items-center gap-3 rounded-[18px] bg-accent-soft px-4 py-3 animate-rise"
+            aria-label="What to do this time"
+            className={clsx(
+              "flex items-center gap-3 rounded-[18px] px-4 py-3 animate-rise",
+              tip.tone === "careful" ? "bg-surface" : "bg-accent-soft",
+            )}
           >
             <div className="min-w-0 flex-1 text-sm text-ink">
-              <div className="font-bold text-accent-text">
-                {hint.next.how === "top" ? "Top of the stack" : "Time to go heavier"}
-              </div>
-              <div className="mt-0.5 text-ink-2">
-                Last time you hit {hint.topReps}+ reps on every set at {kg(hint.lastKg)} kg.
-                {hint.next.how === "top"
-                  ? " This machine can't go heavier, so add reps or slow the lowering down."
-                  : hint.next.how === "add-on"
-                    ? " Flip the add-on lever."
-                    : hint.next.how === "plate"
-                      ? info?.machine?.plateLoaded
-                        ? info.machine.oneHorn
-                          ? " Add one small plate."
-                          : " Add a small plate to each arm."
-                        : " Move the pin one plate down."
-                      : ""}
-              </div>
+              <div className={clsx("font-bold", tip.tone === "careful" ? "text-record-text" : "text-accent-text")}>{tip.title}</div>
+              <div className="mt-0.5 text-ink-2">{tip.body}</div>
             </div>
-            {hint.next.how !== "top" ? (
+            {tip.useKg !== undefined ? (
               <button
                 type="button"
+                disabled={todayKg === tip.useKg}
                 onClick={() => {
-                  const next = hint.next;
-                  if (next.how !== "top") void update((s) => applyWeight(s, cur, next.kg));
+                  const useKg = tip.useKg!;
+                  void update((s) => applyWeight(s, cur, useKg));
                 }}
-                className="h-11 shrink-0 rounded-[14px] bg-accent px-3.5 text-sm font-bold text-accent-ink"
+                className="h-11 shrink-0 rounded-[14px] bg-accent px-3.5 text-sm font-bold text-accent-ink disabled:bg-surface-3 disabled:text-ink-2"
               >
-                Use {kg(hint.next.kg)} kg
+                {todayKg === tip.useKg ? "Using" : "Use"} {kg(tip.useKg)} kg
               </button>
             ) : null}
+          </section>
+        ) : null}
+
+        {askCalibration ? (
+          <section aria-label="How did that set feel" className="flex flex-col gap-2 rounded-[18px] bg-surface p-4 animate-rise">
+            <div className="text-[15px] font-bold">
+              How many more reps could you have done at {kg(ex.sets[ex.sets.length - 1].kg)} kg?
+            </div>
+            {(
+              [
+                ["light", "5 or more", "Too light, go up"],
+                ["right", "3 or 4", "That's my weight"],
+                ["heavy", "2 or fewer", "Too heavy, come down"],
+              ] as const
+            ).map(([answer, label, hint]) => (
+              <button
+                key={answer}
+                type="button"
+                onClick={() => onCalibrate(answer)}
+                className={clsx(
+                  "flex h-12 items-center justify-between rounded-[14px] px-4 text-left text-[15px] font-bold",
+                  answer === "right" ? "bg-accent text-accent-ink" : "bg-surface-3 text-ink",
+                )}
+              >
+                {label}
+                <span className="text-[13px] font-semibold opacity-70">{hint}</span>
+              </button>
+            ))}
+          </section>
+        ) : null}
+
+        {askEffort ? (
+          <section aria-label="How hard was the last set" className="flex flex-col gap-2.5 rounded-[18px] bg-surface p-4 animate-rise">
+            <div>
+              <div className="text-[15px] font-bold">How many more reps could you have done on the last set?</div>
+              {effortTarget ? <div className="mt-0.5 text-[13px] text-ink-2">The aim was {effortTarget}.</div> : null}
+            </div>
+            <div className="grid grid-cols-5 gap-2">
+              {[0, 1, 2, 3, 4].map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  onClick={() => onEffort(n)}
+                  className="h-12 rounded-[14px] bg-surface-3 font-display text-lg font-bold"
+                >
+                  {n === 4 ? "4+" : n}
+                </button>
+              ))}
+            </div>
+            <button type="button" onClick={() => onEffort(undefined)} className="h-9 text-[13px] font-semibold text-ink-3">
+              Skip
+            </button>
           </section>
         ) : null}
 
@@ -244,13 +349,13 @@ function ActiveSession({
             <span className="text-center">Set</span>
             <span>Previous</span>
             <span className="text-center">kg</span>
-            <span className="text-center">Reps</span>
+            <span className="text-center">{info?.timed ? "Secs" : "Reps"}</span>
             <span />
           </div>
           {ex.sets.map((set, i) => (
             <SetRow
               key={i}
-              label={setLabel(ex.sets, i)}
+              label={ex.calibrating ? String(i + 1) : setLabel(ex.sets, i)}
               set={set}
               state={set.done ? "done" : i === firstOpen ? "active" : "later"}
               onType={() => void update((s) => editSet(s, cur, i, { type: nextSetType(set.type) }))}
@@ -259,13 +364,15 @@ function ActiveSession({
               onToggle={() => onToggle(i)}
             />
           ))}
-          <button
-            type="button"
-            onClick={() => void update((s) => addSet(s, cur))}
-            className="mt-0.5 h-11 rounded-[14px] text-sm font-semibold text-ink-2"
-          >
-            + Add set
-          </button>
+          {ex.calibrating ? null : (
+            <button
+              type="button"
+              onClick={() => void update((s) => addSet(s, cur))}
+              className="mt-0.5 h-11 rounded-[14px] text-sm font-semibold text-ink-2"
+            >
+              + Add set
+            </button>
+          )}
         </section>
       </div>
 
@@ -334,8 +441,8 @@ function ActiveSession({
       {pad ? (
         <NumberPadSheet
           open
-          title={pad.field === "kg" ? "Weight" : "Reps"}
-          unit={pad.field === "kg" ? "kg" : "reps"}
+          title={pad.field === "kg" ? "Weight" : info?.timed ? "Seconds" : "Reps"}
+          unit={pad.field === "kg" ? "kg" : info?.timed ? "s" : "reps"}
           initial={kg(session.exercises[pad.exIndex].sets[pad.setIndex][pad.field])}
           options={pad.field === "kg" ? { decimals: 2, maxInt: 3, step: 2.5 } : { decimals: 0, maxInt: 3, step: 1 }}
           onClose={() => setPad(null)}

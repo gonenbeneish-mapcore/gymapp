@@ -1,4 +1,4 @@
-import type { Equipment, SessionExercise } from "../data/types";
+import type { Equipment } from "../data/types";
 
 /** Fallback jump when we know nothing about the equipment's steps. */
 export const DEFAULT_STEP_KG = 2.5;
@@ -64,33 +64,4 @@ export function nextWeight(lastKg: number, s: WeightSteps): NextWeight {
   const kg = round(lastKg + step);
   if (kg > maxKg + EPS) return { how: "top" };
   return { kg, how: addOn > 0 ? "add-on" : "step" };
-}
-
-export type AddWeightHint = { lastKg: number; topReps: number; next: Exclude<NextWeight, null> };
-
-const isWork = (type: string) => type !== "warmup";
-
-/**
- * Double progression: when last time every work set reached the top of the rep
- * range, suggest the next weight up. `current` is the exercise in today's workout
- * (its sets carry the plan's range); `last` is the last time it was done.
- * Returns null when there's no range, no history, a set fell short, today's
- * weight is already higher than last time, or there's no next weight (bodyweight).
- */
-export function addWeightHint(
-  current: SessionExercise,
-  last: SessionExercise | undefined,
-  steps: WeightSteps,
-): AddWeightHint | null {
-  if (!last) return null;
-  const tops = current.sets.filter((s) => isWork(s.type) && s.targetRepsMax).map((s) => s.targetRepsMax!);
-  if (!tops.length) return null;
-  const topReps = Math.max(...tops);
-  const lastWork = last.sets.filter((s) => s.done && isWork(s.type));
-  if (!lastWork.length || lastWork.some((s) => s.reps < topReps)) return null;
-  const lastKg = Math.max(...lastWork.map((s) => s.kg));
-  const todayKg = Math.max(0, ...current.sets.filter((s) => isWork(s.type)).map((s) => s.kg));
-  if (todayKg > lastKg) return null;
-  const next = nextWeight(lastKg, steps);
-  return next ? { lastKg, topReps, next } : null;
 }
