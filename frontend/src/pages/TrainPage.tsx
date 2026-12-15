@@ -9,7 +9,7 @@ import { Sheet } from "../ui/Sheet";
 import { CheckIcon, PlayIcon, PlusIcon, SlidersIcon } from "../ui/icons";
 import { useActiveSession, useCompletedSessions, useExerciseMap, useWorkouts } from "../data/hooks";
 import { startWorkout } from "../data/sessions";
-import { addProgram, createWorkout } from "../data/workouts";
+import { addProgram, createWorkout, deleteWorkout } from "../data/workouts";
 import { BEGINNER_3DAY, programStatus, type ProgramStatus } from "../domain/program";
 import { ProgramInfo } from "./ProgramInfo";
 import type { Exercise, Session, Workout } from "../data/types";
@@ -69,6 +69,7 @@ export function TrainPage() {
   const [preview, setPreview] = useState<Workout | null>(null);
   const [starting, setStarting] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [adding, setAdding] = useState(false);
   const [now] = useState(() => Date.now());
 
@@ -273,11 +274,38 @@ export function TrainPage() {
       ) : null}
 
       <Sheet open={infoOpen} onClose={() => setInfoOpen(false)} title="How the program works">
-        {infoOpen ? <ProgramInfo /> : null}
+        {infoOpen ? <ProgramInfo onDone={() => setInfoOpen(false)} /> : null}
       </Sheet>
 
-      <Sheet open={!!preview} onClose={() => setPreview(null)} title={preview?.name ?? "Workout"}>
-        {preview && exercises ? (
+      <Sheet
+        open={!!preview}
+        onClose={() => {
+          setPreview(null);
+          setConfirmDelete(false);
+        }}
+        title={confirmDelete ? "Delete workout" : (preview?.name ?? "Workout")}
+      >
+        {preview && confirmDelete ? (
+          <div className="flex flex-col gap-3 text-center">
+            <h2 className="text-[17px] font-bold">Delete “{preview.name}”?</h2>
+            <p className="text-sm text-ink-2">The plan is removed. Workouts you already did from it stay in your history.</p>
+            <Button
+              size="lg"
+              block
+              className="!bg-record !text-[#0b0c0e]"
+              onClick={async () => {
+                await deleteWorkout(preview.id);
+                setConfirmDelete(false);
+                setPreview(null);
+              }}
+            >
+              Delete workout
+            </Button>
+            <Button size="lg" block variant="secondary" onClick={() => setConfirmDelete(false)}>
+              Keep it
+            </Button>
+          </div>
+        ) : preview && exercises ? (
           <div className="flex flex-col gap-4">
             <div>
               <h2 className="font-display text-[28px] font-bold tracking-[-0.02em]">{preview.name}</h2>
@@ -303,6 +331,13 @@ export function TrainPage() {
             <Button size="lg" block variant="secondary" onClick={() => navigate(`/workouts/${preview.id}`)}>
               Edit workout
             </Button>
+            <button
+              type="button"
+              onClick={() => setConfirmDelete(true)}
+              className="h-11 self-center px-3 text-sm font-semibold text-record-text"
+            >
+              Delete workout
+            </button>
           </div>
         ) : null}
       </Sheet>
