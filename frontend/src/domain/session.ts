@@ -1,5 +1,6 @@
 import type { Session, SessionExercise, SessionSet, SetType, Workout } from "../data/types";
 import { calibrationStartKg } from "./calibrate";
+import { snapKg } from "./machineWeights";
 
 export const DEFAULT_REST_SECONDS = 90;
 
@@ -42,9 +43,12 @@ export function createSessionFromWorkout(
   completedNewestFirst: Session[],
   id: string,
   now: number,
+  /** The real settings of each exercise's machine, when known: planned weights snap to them. */
+  optionsFor: (exerciseId: string) => number[] | undefined = () => undefined,
 ): Session {
   const exercises: SessionExercise[] = workout.exercises.map((we, index) => {
     const prev = lastPerformance(we.exerciseId, completedNewestFirst);
+    const options = optionsFor(we.exerciseId);
     const prevDone = prev?.sets.filter((s) => s.done) ?? [];
     const base: SessionExercise = {
       key: entryKey(id, index),
@@ -61,9 +65,10 @@ export function createSessionFromWorkout(
       return {
         ...base,
         calibrating: true,
+        plannedSets: we.sets.filter((s) => s.type !== "warmup").length || 3,
         sets: [
           {
-            kg: calibrationStartKg(lastKg, planned?.kg ?? 0, we.stepKg ?? 2.5),
+            kg: calibrationStartKg(lastKg, planned?.kg ?? 0, we.stepKg ?? 2.5, options),
             reps: planned?.reps ?? 10,
             type: "warmup" as const,
             done: false,
@@ -78,7 +83,7 @@ export function createSessionFromWorkout(
       sets: we.sets.map((planned, i) => {
         const p = prevDone[i];
         return {
-          kg: p?.kg ?? planned.kg,
+          kg: snapKg(p?.kg ?? planned.kg, options),
           reps: p?.reps ?? planned.reps,
           type: planned.type ?? p?.type ?? "normal",
           done: false,
@@ -156,13 +161,44 @@ export function toggleSet(s: Session, exIndex: number, setIndex: number, now: nu
   return next;
 }
 
+/**
+ * Change one set. A new weight also goes to the later sets of the exercise that
+ * aren't done yet and still had the old weight, so it's fixed once, not set by set.
+ */
 export function editSet(
   s: Session,
   exIndex: number,
   setIndex: number,
   patch: Partial<Pick<SessionSet, "kg" | "reps" | "type">>,
 ): Session {
-  return mapSet(s, exIndex, setIndex, (x) => ({ ...x, ...patch }));
+  const old = s.exercises[exIndex]?.sets[setIndex];
+  const next = mapSet(s, exIndex, setIndex, (x) => ({ ...x, ...patch }));
+  if (patch.kg === undefined || !old || old.kg === patch.kg) return next;
+  const warm = old.type === "warmup";
+  return {
+    ...next,
+    exercises: next.exercises.map((ex, i) =>
+      i !== exIndex
+        ? ex
+        : {
+            ...ex,
+            sets: ex.sets.map((x, j) =>
+              j > setIndex && !x.done && x.kg === old.kg && (x.type === "warmup") === warm ? { ...x, kg: patch.kg! } : x,
+            ),
+          },
+    ),
+  };
+}
+
+/** Move the sets of an exercise that aren't done yet onto the machine's real settings. */
+export function snapExercise(s: Session, exIndex: number, options: number[] | undefined): Session {
+  if (!options?.length) return s;
+  return {
+    ...s,
+    exercises: s.exercises.map((ex, i) =>
+      i !== exIndex ? ex : { ...ex, sets: ex.sets.map((x) => (x.done ? x : { ...x, kg: snapKg(x.kg, options) })) },
+    ),
+  };
 }
 
 /** Record how many reps were left on the exercise's last done work set. */

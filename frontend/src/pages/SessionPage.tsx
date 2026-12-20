@@ -24,6 +24,7 @@ import {
   performances,
   setEffort,
   editSet,
+  snapExercise,
   isExerciseComplete,
   nextOpenExercise,
   nextSetType,
@@ -33,7 +34,10 @@ import { EQUIPMENT_LABEL, MUSCLE_LABEL, SET_TYPE_LABEL, SET_TYPE_MARK } from "..
 import { clock, kg } from "../domain/format";
 import { useNow } from "../lib/useNow";
 import { useWakeLock } from "../lib/useWakeLock";
-import { CheckIcon, ChevronDownIcon, SlidersIcon } from "../ui/icons";
+import { CheckIcon, ChevronDownIcon, InfoIcon, SlidersIcon } from "../ui/icons";
+import { ExerciseThumb } from "../ui/ExerciseThumb";
+import { ExerciseGuide, MachineWeightsSheet } from "./ExerciseGuide";
+import { optionsFor, stackFor } from "../domain/machineWeights";
 import { NumberPadSheet } from "../ui/NumberPad";
 import { Sheet } from "../ui/Sheet";
 import { Button } from "../ui/Button";
@@ -68,12 +72,18 @@ function ActiveSession({
   const [finishOpen, setFinishOpen] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [setupOpen, setSetupOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [weightsOpen, setWeightsOpen] = useState(false);
   const chipRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const cur = Math.min(session.currentIndex, session.exercises.length - 1);
   const ex = session.exercises[cur];
   const info = ex ? exercises.get(ex.exerciseId) : undefined;
-  const setup = ex ? notes.get(ex.exerciseId)?.mySetup : undefined;
+  const note = ex ? notes.get(ex.exerciseId) : undefined;
+  const setup = note?.mySetup;
+  // The machine's real settings (pin weights, with the add-on lever), when known.
+  const options = optionsFor(info, note);
+  const stack = stackFor(info, note);
   const completed = useCompletedSessions();
   // The plan's target for this exercise ("8–12" reps, 1–2 left), and what to do this time.
   const tgt = ex ? targetOf(ex) : null;
@@ -146,7 +156,7 @@ function ActiveSession({
     const exerciseId = ex.exerciseId;
     let found: number | undefined;
     void update((s) => {
-      const r = answerCalibration(s, cur, answer, step);
+      const r = answerCalibration(s, cur, answer, step, options, Date.now());
       found = r.found;
       return r.session;
     }).then(() => (found !== undefined ? saveFoundWeight(exerciseId, found, session.workoutId) : undefined));
@@ -158,8 +168,15 @@ function ActiveSession({
     if (!ex || !info) return;
     const step = ex.stepKg ?? defaultStepKg(info.equipment);
     const lastKg = Math.max(0, ...ex.sets.filter((x) => x.type !== "warmup").map((x) => x.prevKg ?? x.kg));
-    const startKg = calibrationStartKg(lastKg, 0, step);
+    const startKg = calibrationStartKg(lastKg, 0, step, options);
     void update((s) => startFindingWeight(s, cur, startKg));
+  }
+
+  // A corrected stack moves today's open sets of this exercise onto it.
+  function onWeightsSaved(weights: number[] | undefined) {
+    if (!ex || !info) return;
+    const n = weights ? { exerciseId: ex.exerciseId, weights } : note ? { ...note, weights: undefined } : undefined;
+    void update((s) => snapExercise(s, cur, optionsFor(info, n)));
   }
 
   function onEffort(rir: number | undefined) {
@@ -231,22 +248,43 @@ function ActiveSession({
 
       <div className="mt-[18px] flex flex-col gap-4 px-4">
         <section>
-          <h1 className="font-display text-[30px] font-bold leading-[1.05] tracking-[-0.03em]">
-            {info?.name ?? ex.exerciseId}
-          </h1>
-          {info ? (
-            <div className="mt-1.5 text-sm text-ink-2">
-              {EQUIPMENT_LABEL[info.equipment]} · {info.primary.map((m) => MUSCLE_LABEL[m]).join(", ")}
+          <div className="flex items-start gap-3">
+            <div className="min-w-0 flex-1">
+              <h1 className="font-display text-[30px] font-bold leading-[1.05] tracking-[-0.03em]">
+                {info?.name ?? ex.exerciseId}
+              </h1>
+              {info ? (
+                <div className="mt-1.5 text-sm text-ink-2">
+                  {EQUIPMENT_LABEL[info.equipment]} · {info.primary.map((m) => MUSCLE_LABEL[m]).join(", ")}
+                </div>
+              ) : null}
             </div>
-          ) : null}
-          <button
-            type="button"
-            onClick={() => setSetupOpen(true)}
-            className="mt-2 inline-flex h-8 items-center gap-1.5 rounded-full bg-surface pl-2.5 pr-3 text-[13px] font-semibold text-ink"
-          >
-            <SlidersIcon size={14} className="text-ink-3" />
-            {setup ?? <span className="text-ink-3">Add my setup (seat, pads…)</span>}
-          </button>
+            {info ? (
+              <button type="button" aria-label={`How to do the ${info.name}`} onClick={() => setGuideOpen(true)} className="shrink-0 scale-[1.35] origin-top-right">
+                <ExerciseThumb exercise={info} />
+              </button>
+            ) : null}
+          </div>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {info ? (
+              <button
+                type="button"
+                onClick={() => setGuideOpen(true)}
+                className="inline-flex h-8 items-center gap-1.5 rounded-full bg-surface pl-2.5 pr-3 text-[13px] font-semibold text-ink"
+              >
+                <InfoIcon size={14} className="text-accent-text" />
+                How to &amp; tips
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => setSetupOpen(true)}
+              className="inline-flex h-8 min-w-0 items-center gap-1.5 rounded-full bg-surface pl-2.5 pr-3 text-[13px] font-semibold text-ink"
+            >
+              <SlidersIcon size={14} className="shrink-0 text-ink-3" />
+              <span className="truncate">{setup ?? <span className="text-ink-3">Add my setup (seat, pads…)</span>}</span>
+            </button>
+          </div>
           {target && !ex.calibrating ? (
             <div className="mt-2 text-sm text-ink-2">
               Aim for{" "}
@@ -269,12 +307,15 @@ function ActiveSession({
           ) : null}
         </section>
 
-        {ex.calibrating ? (
+        {ex.calibrating || ex.foundKg != null ? (
           <section aria-label="Find your working weight" className="rounded-[18px] bg-accent-soft px-4 py-3 text-sm animate-rise">
             {ex.foundKg != null ? (
               <>
                 <div className="font-bold text-accent-text">Working weight: {kg(ex.foundKg)} kg</div>
-                <div className="mt-0.5 text-ink-2">Saved to your plan. Next time you'll do all the sets at this weight.</div>
+                <div className="mt-0.5 text-ink-2">
+                  Saved to your plan. That set counts as your first; do the rest at {kg(ex.foundKg)} kg
+                  {tgt?.hi ? `, aiming for ${tgt.lo}–${tgt.hi} reps` : ""}.
+                </div>
               </>
             ) : (
               <>
@@ -467,12 +508,48 @@ function ActiveSession({
           unit={pad.field === "kg" ? "kg" : info?.timed ? "s" : "reps"}
           initial={kg(session.exercises[pad.exIndex].sets[pad.setIndex][pad.field])}
           options={pad.field === "kg" ? { decimals: 2, maxInt: 3, step: 2.5 } : { decimals: 0, maxInt: 3, step: 1 }}
+          header={
+            pad.field === "kg" && info && (info.equipment === "machine" || info.equipment === "cable") && !info.machine?.plateLoaded ? (
+              <StackChips
+                weights={stack}
+                addOnKg={info.machine?.addOnKg}
+                current={session.exercises[pad.exIndex].sets[pad.setIndex].kg}
+                onPick={(w) => {
+                  const target = pad;
+                  setPad(null);
+                  void update((s) => editSet(s, target.exIndex, target.setIndex, { kg: w }));
+                }}
+                onFix={() => {
+                  setPad(null);
+                  setWeightsOpen(true);
+                }}
+              />
+            ) : undefined
+          }
           onClose={() => setPad(null)}
           onDone={(v) => {
             const n = Number.parseFloat(v) || 0;
             const target = pad;
             setPad(null);
             void update((s) => editSet(s, target.exIndex, target.setIndex, { [target.field]: n }));
+          }}
+        />
+      ) : null}
+
+      {info ? (
+        <Sheet open={guideOpen} onClose={() => setGuideOpen(false)} title={`How to do the ${info.name}`}>
+          {guideOpen ? <ExerciseGuide exercise={info} note={note} onWeightsSaved={onWeightsSaved} /> : null}
+        </Sheet>
+      ) : null}
+      {info ? (
+        <MachineWeightsSheet
+          open={weightsOpen}
+          exercise={info}
+          note={note}
+          onClose={() => setWeightsOpen(false)}
+          onSaved={(w) => {
+            setWeightsOpen(false);
+            onWeightsSaved(w);
           }}
         />
       ) : null}
@@ -692,5 +769,49 @@ function SetupForm({ exerciseName, initial, onSave }: { exerciseName: string; in
         Save
       </Button>
     </form>
+  );
+}
+
+/** The weights printed on the machine's stack, to pick with one tap. */
+function StackChips({
+  weights,
+  addOnKg,
+  current,
+  onPick,
+  onFix,
+}: {
+  weights?: number[];
+  addOnKg?: number;
+  current: number;
+  onPick: (kg: number) => void;
+  onFix: () => void;
+}) {
+  return (
+    <div className="flex flex-col gap-2">
+      {weights ? (
+        <div role="group" aria-label="Weights on this machine" className="no-scrollbar -mx-5 flex gap-1.5 overflow-x-auto px-5">
+          {weights.map((w) => (
+            <button
+              key={w}
+              type="button"
+              aria-pressed={w === current}
+              onClick={() => onPick(w)}
+              className={clsx(
+                "h-10 min-w-[48px] shrink-0 rounded-xl px-2.5 font-display text-[16px] font-bold tabular",
+                w === current ? "bg-accent text-accent-ink" : "bg-surface-2 text-ink",
+              )}
+            >
+              {kg(w)}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      <div className="flex items-center justify-between gap-2 text-[12px] text-ink-3">
+        <span>{weights ? (addOnKg ? `+${kg(addOnKg)} kg with the add-on lever` : "The weights on this machine") : "The app doesn't know this stack yet"}</span>
+        <button type="button" onClick={onFix} className="h-8 shrink-0 font-semibold text-accent-text">
+          {weights ? "Not what the machine says?" : "Add its weights"}
+        </button>
+      </div>
+    </div>
   );
 }

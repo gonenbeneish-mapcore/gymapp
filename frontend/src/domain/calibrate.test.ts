@@ -55,16 +55,31 @@ describe("answerCalibration", () => {
     expect(awaitingCalibrationAnswer(s.exercises[0].sets)).toBe(false);
   });
 
-  it("keeps the found set as the work set and moves on", () => {
+  it("counts the found set as the first work set and stays for the rest of the planned sets", () => {
     const sets = [{ ...first, rir: 5 }, { ...first, kg: 25 }];
     expect(awaitingCalibrationAnswer(sets)).toBe(true);
-    const { session: s, found } = answerCalibration(session(sets), 0, "right", 5);
+    const { session: s, found } = answerCalibration(session(sets), 0, "right", 5, undefined, 1000);
     expect(found).toBe(25);
-    expect(s.exercises[0].foundKg).toBe(25);
-    expect(s.exercises[0].sets.map((x) => [x.kg, x.type, x.rir])).toEqual([
-      [20, "warmup", 5],
-      [25, "normal", 3],
+    const ex = s.exercises[0];
+    expect(ex.foundKg).toBe(25);
+    expect(ex.calibrating).toBeUndefined();
+    expect(ex.sets.map((x) => [x.kg, x.reps, x.type, x.done, x.rir])).toEqual([
+      [20, 8, "warmup", true, 5],
+      [25, 8, "normal", true, 3],
+      [25, 8, "normal", false, undefined],
+      [25, 8, "normal", false, undefined],
     ]);
+    expect(ex.sets[3]).toMatchObject({ targetKg: 25, targetReps: 8, targetRepsMax: 12 });
+    expect(s.currentIndex).toBe(0);
+    expect(s.restEndsAt).toBe(61_000); // the full rest before the next real set
+  });
+
+  it("moves on when the plan had a single set", () => {
+    const sets = [{ ...first, rir: 5 }, { ...first, kg: 25 }];
+    const one = session(sets);
+    one.exercises[0].plannedSets = 1;
+    const { session: s } = answerCalibration(one, 0, "right", 5, undefined, 1000);
+    expect(s.exercises[0].sets).toHaveLength(2);
     expect(s.currentIndex).toBe(1);
     expect(s.restEndsAt).toBeNull();
   });
@@ -73,7 +88,12 @@ describe("answerCalibration", () => {
     const sets = [{ ...first, rir: 5 }, { ...first, kg: 25 }];
     const { session: s, found } = answerCalibration(session(sets), 0, "heavy", 5);
     expect(found).toBe(20);
-    expect(s.exercises[0].sets.map((x) => x.type)).toEqual(["normal", "warmup"]);
+    expect(s.exercises[0].sets.map((x) => [x.kg, x.type])).toEqual([
+      [20, "normal"],
+      [25, "warmup"],
+      [20, "normal"],
+      [20, "normal"],
+    ]);
   });
 });
 
@@ -109,7 +129,35 @@ describe("starting weight-finding by choice", () => {
       exerciseId: "leg-press",
       restSeconds: 90,
       calibrating: true,
+      plannedSets: 2,
       sets: [{ kg: 60, reps: 10, type: "warmup", done: false, targetReps: 10, targetRepsMax: 15 }],
     });
+  });
+});
+
+describe("weight-finding on a machine with a known stack", () => {
+  // Triceps machine: a 10 lb stack labelled in kg, plus a 2.5 kg add-on lever.
+  const stack = [5, 9, 14, 18, 23, 27, 32, 36, 41, 45];
+  const options = [...stack, ...stack.map((w) => w + 2.5)].sort((a, b) => a - b);
+
+  it("only ever picks weights the machine has", () => {
+    expect(calibrationNext([], 9, "light", 5, stack)).toEqual({ next: 14 });
+    expect(calibrationNext([], 18, "light", 5, stack)).toEqual({ next: 23 });
+    expect(calibrationNext([done(9, 5)], 23, "heavy", 5, stack)).toEqual({ next: 14 });
+    expect(calibrationNext([done(14, 5)], 18, "heavy", 5, stack)).toEqual({ found: 14 });
+    expect(calibrationNext([], 23, "heavy", 5, stack)).toEqual({ next: 18 });
+    expect(calibrationNext([], 5, "heavy", 5, stack)).toEqual({ found: 5 });
+    expect(calibrationNext([done(23, 1)], 14, "light", 5, stack)).toEqual({ next: 18 });
+  });
+
+  it("uses the add-on lever between plates", () => {
+    expect(calibrationNext([], 14, "light", 5, options)).toEqual({ next: 18 });
+    expect(calibrationNext([done(14, 5)], 18, "heavy", 5, options)).toEqual({ next: 16.5 });
+  });
+
+  it("starts on a real setting", () => {
+    expect(calibrationStartKg(undefined, 10, 5, stack)).toBe(9);
+    expect(calibrationStartKg(40, 0, 5, stack)).toBe(23);
+    expect(calibrationStartKg(4, 0, 5, stack)).toBe(5);
   });
 });

@@ -1,0 +1,42 @@
+import { describe, expect, it } from "vitest";
+import type { Exercise } from "../data/types";
+import { evenStack, optionsFor, parseWeights, poundStack, snapKg, stackFor, stackLabel, weightOptions } from "./machineWeights";
+
+describe("machine weights", () => {
+  it("labels a 10 lb stack in kg the way Precor prints it", () => {
+    // From the triceps machine at the gym: 5, 9, 14, 18 … 64, 68, 73.
+    const s = poundStack(77);
+    expect(s.slice(0, 6)).toEqual([5, 9, 14, 18, 23, 27]);
+    expect(s.slice(-5)).toEqual([59, 64, 68, 73, 77]);
+    expect(s).toHaveLength(17);
+    expect(poundStack(109).at(-1)).toBe(109);
+    expect(evenStack(20, 5)).toEqual([5, 10, 15, 20]);
+    expect(stackLabel(poundStack(77))).toBe("5, 9, 14 … 68, 73, 77 kg");
+    expect(stackLabel([5, 10, 15])).toBe("5, 10, 15 kg");
+  });
+
+  it("reads typed lists", () => {
+    expect(parseWeights("5, 9 14;18  23")).toEqual([5, 9, 14, 18, 23]);
+    expect(parseWeights("5,9,14")).toEqual([5, 9, 14]);
+    expect(parseWeights("2.5 5 7.5 5")).toEqual([2.5, 5, 7.5]);
+    expect(parseWeights("none")).toEqual([]);
+  });
+
+  it("adds the add-on lever and snaps to the closest setting", () => {
+    expect(weightOptions([5, 9, 14], 2.5)).toEqual([5, 7.5, 9, 11.5, 14, 16.5]);
+    expect(weightOptions(undefined, 2.5)).toBeUndefined();
+    expect(snapKg(10, [5, 9, 14])).toBe(9);
+    expect(snapKg(11.5, [5, 9, 14])).toBe(9); // a tie goes to the lighter one
+    expect(snapKg(100, [5, 9, 14])).toBe(14);
+    expect(snapKg(10, undefined)).toBe(10);
+  });
+
+  it("prefers the user's list, then a measured plate, then the catalog", () => {
+    const info = { id: "t", equipment: "machine", machine: { weights: [5, 9], addOnKg: 2.5 } } as Exercise;
+    expect(stackFor(info, undefined)).toEqual([5, 9]);
+    expect(stackFor(info, { exerciseId: "t", weights: [10, 20] })).toEqual([10, 20]);
+    expect(stackFor(info, { exerciseId: "t", plateKg: 4.5 })).toBeUndefined();
+    expect(stackFor({ ...info, machine: { plateLoaded: true, weights: [5] } } as Exercise, undefined)).toBeUndefined();
+    expect(optionsFor(info, undefined)).toEqual([5, 7.5, 9, 11.5]);
+  });
+});
