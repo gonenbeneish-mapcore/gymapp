@@ -1,5 +1,5 @@
 @import "@fontsource-variable/inter";
-@import "@fontsource-variable/space-grotesk";
+@import "@fontsource-variable/fraunces/opsz.css";
 @import "./styles/tokens.css";
 
 @tailwind base;
@@ -49,6 +49,12 @@
     -webkit-user-select: none;
     user-select: none;
     touch-action: manipulation;
+  }
+
+  /* Serif headings and numbers: a little softer and tighter at display sizes. */
+  .font-display {
+    font-optical-sizing: auto;
+    letter-spacing: -0.01em;
   }
 
   :focus-visible {

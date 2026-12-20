@@ -5,13 +5,13 @@ import { ChevronRightIcon } from "./icons";
 
 /** Borderless surface panel. */
 export function Panel({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={clsx("rounded-panel bg-surface p-4", className)}>{children}</div>;
+  return <div className={clsx("border-y border-divider py-4", className)}>{children}</div>;
 }
 
-/** iOS-style grouped list: one surface, rows split by thin dividers. */
+/** A list of rows split by hairlines, like ruled paper. No box around it. */
 export function GroupedList({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className={clsx("overflow-hidden rounded-panel bg-surface [&>*+*]:border-t [&>*+*]:border-divider", className)}>
+    <div className={clsx("border-y border-divider [&>*+*]:border-t [&>*+*]:border-divider [&>*]:!px-0", className)}>
       {children}
     </div>
   );
@@ -32,14 +32,14 @@ export function ListRow({ leading, title, subtitle, trailing, chevron, to, onCli
     <>
       {leading}
       <div className="min-w-0 flex-1">
-        <div className="truncate text-base font-semibold">{title}</div>
+        <div className="truncate text-base font-medium">{title}</div>
         {subtitle ? <div className="mt-0.5 truncate text-[13px] text-ink-3">{subtitle}</div> : null}
       </div>
       {trailing}
       {chevron ? <ChevronRightIcon size={16} className="shrink-0 text-ink-3" /> : null}
     </>
   );
-  const cls = "flex min-h-[60px] w-full items-center gap-3.5 px-4 py-3 text-left text-ink";
+  const cls = "flex min-h-[58px] w-full items-center gap-3.5 py-3 text-left text-ink";
   if (to) {
     return (
       <Link to={to} className={cls}>
@@ -62,7 +62,7 @@ export function Tile({ children, className }: { children: ReactNode; className?:
   return (
     <div
       className={clsx(
-        "flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] bg-surface-2 font-display text-[15px] font-bold text-accent-text",
+        "flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent-soft font-display text-[15px] font-semibold text-accent-text",
         className,
       )}
     >

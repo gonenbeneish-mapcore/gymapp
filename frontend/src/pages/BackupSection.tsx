@@ -61,7 +61,7 @@ export function BackupSection() {
 
   return (
     <Section title="Backup">
-      <div className="flex flex-col gap-3.5 rounded-panel bg-surface p-4">
+      <div className="flex flex-col gap-3.5 border-y border-divider py-4">
         <div className="flex items-start gap-3">
           <div
             className={clsx(
@@ -107,7 +107,7 @@ export function BackupSection() {
       <Sheet open={pending !== null} onClose={() => setPending(null)} title="Restore backup">
         {pending && "error" in pending ? (
           <div className="flex flex-col gap-3">
-            <h2 className="font-display text-2xl font-bold">Can't restore</h2>
+            <h2 className="font-display text-2xl font-semibold">Can't restore</h2>
             <p className="text-sm text-ink-2">{pending.error}</p>
             <Button size="lg" variant="secondary" block onClick={() => setPending(null)}>
               OK
@@ -115,7 +115,7 @@ export function BackupSection() {
           </div>
         ) : pending ? (
           <div className="flex flex-col gap-3">
-            <h2 className="font-display text-2xl font-bold">Restore this backup?</h2>
+            <h2 className="font-display text-2xl font-semibold">Restore this backup?</h2>
             <div className="overflow-hidden rounded-panel bg-surface-2 [&>*+*]:border-t [&>*+*]:border-divider">
               <Row label="Made on" value={fmtDate(pending.summary.exportedAt)} />
               <Row label="Workouts logged" value={String(pending.summary.completedSessions)} />

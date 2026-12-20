@@ -6,7 +6,7 @@ export function ProgramInfo({ onDone }: { onDone: () => void }) {
   return (
     <div className="flex flex-col gap-4 text-[15px] leading-relaxed text-ink-2">
       <div>
-        <h2 className="font-display text-[28px] font-bold tracking-[-0.02em] text-ink">3-day beginner</h2>
+        <h2 className="font-display text-[28px] font-semibold tracking-[-0.02em] text-ink">3-day beginner</h2>
         <p className="mt-1">
           Three full-body workouts, A, B and C, once each a week with a rest day between (for example Sunday, Tuesday
           and Thursday). Each takes about an hour with the warm-up.

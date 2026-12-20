@@ -36,8 +36,8 @@ export function ScreenHeader({
   return (
     <header className="flex items-center justify-between gap-3 pt-4 animate-rise">
       <div className="min-w-0">
-        {kicker ? <div className="text-sm font-semibold text-ink-2">{kicker}</div> : null}
-        <h1 className="mt-0.5 font-display text-[36px] font-bold leading-[1.05] tracking-[-0.03em]">
+        {kicker ? <div className="text-[13px] font-medium text-ink-3">{kicker}</div> : null}
+        <h1 className="mt-0.5 font-display text-[38px] font-semibold leading-[1.05] tracking-[-0.02em]">
           {title}
         </h1>
       </div>
@@ -61,7 +61,7 @@ export function Section({
     <section className={clsx("flex flex-col gap-3", className)}>
       {title || action ? (
         <div className="flex items-baseline justify-between gap-3">
-          {title ? <h2 className="font-display text-xl font-bold">{title}</h2> : <span />}
+          {title ? <h2 className="font-display text-[21px] font-medium">{title}</h2> : <span />}
           {action}
         </div>
       ) : null}

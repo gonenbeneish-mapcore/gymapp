@@ -144,7 +144,7 @@ function Calendar({
           type="button"
           aria-label={`${title}. Change month or year`}
           onClick={() => setMode("years")}
-          className="flex h-11 items-center gap-1.5 rounded-full px-3 font-display text-lg font-bold active:bg-surface-2"
+          className="flex h-11 items-center gap-1.5 rounded-full px-3 font-display text-lg font-semibold active:bg-surface-2"
         >
           <span aria-live="polite">{title}</span>
           <ChevronDownIcon size={16} className="text-ink-3" />
@@ -247,7 +247,7 @@ function StepHeader({ title, onBack, backLabel = "Back to days" }: { title: stri
       >
         <ChevronLeftIcon size={20} />
       </button>
-      <h2 className="font-display text-lg font-bold">{title}</h2>
+      <h2 className="font-display text-lg font-semibold">{title}</h2>
     </div>
   );
 }

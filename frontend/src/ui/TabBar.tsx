@@ -36,7 +36,7 @@ export function TabBar() {
             className={({ isActive }) =>
               clsx(
                 "flex min-h-[52px] flex-col items-center justify-center gap-[3px] text-[11px]",
-                isActive ? "font-bold text-ink" : "font-semibold text-ink-3",
+                isActive ? "font-semibold text-ink" : "font-medium text-ink-3",
               )
             }
           >
@@ -45,7 +45,6 @@ export function TabBar() {
                 <span
                   className={clsx(
                     "flex h-[30px] w-14 items-center justify-center rounded-full transition-colors",
-                    isActive && "bg-accent-soft",
                   )}
                   style={isActive ? { color: "var(--tab-active)" } : undefined}
                 >

@@ -75,7 +75,7 @@ function PadBody({
           −
         </button>
         <div role="status" aria-live="polite" className="min-w-[170px] text-center">
-          <span className="font-display text-[56px] font-bold leading-none tabular">{value || "0"}</span>
+          <span className="font-display text-[56px] font-semibold leading-none tabular">{value || "0"}</span>
           {unit ? <span className="ml-1 text-xl font-semibold text-ink-3">{unit}</span> : null}
         </div>
         <button

@@ -16,17 +16,23 @@ export default {
         "accent-ink": "var(--accent-ink)",
         "accent-text": "var(--accent-text)",
         "accent-soft": "var(--accent-soft)",
+        primary: "var(--primary)",
+        "primary-ink": "var(--primary-ink)",
+        sheet: "var(--sheet)",
+        "record-ink": "var(--record-ink)",
+        danger: "var(--danger)",
+        "danger-ink": "var(--danger-ink)",
         record: "var(--record)",
         "record-text": "var(--record-text)",
         "record-soft": "var(--record-soft)",
       },
       fontFamily: {
         sans: ['"Inter Variable"', "-apple-system", "system-ui", "sans-serif"],
-        display: ['"Space Grotesk Variable"', '"Inter Variable"', "system-ui", "sans-serif"],
+        display: ['"Fraunces Variable"', "Georgia", "serif"],
       },
       borderRadius: {
-        panel: "20px",
-        hero: "28px",
+        panel: "16px",
+        hero: "20px",
       },
       boxShadow: {
         float: "var(--shadow-float)",
@@ -42,7 +48,7 @@ export default {
           "100%": { transform: "scale(1)" },
         },
         flash: {
-          from: { backgroundColor: "rgba(200,240,74,.28)" },
+          from: { backgroundColor: "var(--accent-soft)" },
           to: { backgroundColor: "transparent" },
         },
         slideup: {
@@ -58,8 +64,8 @@ export default {
           to: { opacity: "1" },
         },
         restpulse: {
-          "0%, 100%": { boxShadow: "0 0 0 0 rgba(255,159,67,.6)" },
-          "50%": { boxShadow: "0 0 0 12px rgba(255,159,67,0)" },
+          "0%, 100%": { boxShadow: "0 0 0 0 color-mix(in srgb, var(--record) 55%, transparent)" },
+          "50%": { boxShadow: "0 0 0 12px color-mix(in srgb, var(--record) 0%, transparent)" },
         },
       },
       animation: {

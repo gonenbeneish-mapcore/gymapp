@@ -35,7 +35,7 @@ export function BackupReminder() {
             setBusy(false);
           }
         }}
-        className="h-11 shrink-0 rounded-full bg-record px-4 text-[15px] font-bold text-[#0b0c0e] disabled:opacity-50"
+        className="h-11 shrink-0 rounded-full bg-record px-4 text-[15px] font-bold text-record-ink disabled:opacity-50"
       >
         Back up
       </button>

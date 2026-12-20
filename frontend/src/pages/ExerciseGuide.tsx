@@ -22,7 +22,7 @@ export function ExerciseGuide({ exercise: e, note, onWeightsSaved }: { exercise:
           </div>
         ) : null}
         <div className="min-w-0">
-          <h2 className="font-display text-[22px] font-bold leading-tight tracking-[-0.01em]">{e.name}</h2>
+          <h2 className="font-display text-[22px] font-semibold leading-tight tracking-[-0.01em]">{e.name}</h2>
           <p className="mt-1 text-[13px] font-semibold text-ink-3">
             {e.primary.map((m) => MUSCLE_LABEL[m]).join(", ")}
             {e.secondary.length ? ` · also ${e.secondary.map((m) => MUSCLE_LABEL[m]).join(", ").toLowerCase()}` : ""}
@@ -118,7 +118,7 @@ export function MachineInfo({
   const plate = note?.plateKg ?? spec.plateKg;
 
   return (
-    <section aria-labelledby="machine" className={tone === "sheet" ? "flex flex-col gap-2.5 rounded-panel bg-surface-2 p-4" : "flex flex-col gap-2.5 rounded-panel bg-surface p-4"}>
+    <section aria-labelledby="machine" className={tone === "sheet" ? "flex flex-col gap-2.5 rounded-panel bg-surface-2 p-4" : "flex flex-col gap-2.5 border-y border-divider py-4"}>
       <h2 id="machine" className="text-[15px] font-bold">
         The machine
       </h2>

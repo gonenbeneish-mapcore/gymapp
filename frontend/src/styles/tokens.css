@@ -1,94 +1,116 @@
 /*
- * Design tokens for the v2 look.
- * Dark is the default; light applies when the phone is in light mode
- * (unless the user forced dark) or when the user forces light.
- * The accent can be overridden at runtime from Settings.
+ * Design tokens: the "training journal" look.
+ * Warm paper and ink in light mode, warm charcoal in dark mode, one accent
+ * (terracotta by default) and ochre for records. The theme follows the phone
+ * unless the user picks one in Settings.
+ *
+ * The accent comes from --accent-l / --accent-d, which Settings can override;
+ * everything accent-coloured is derived from it.
  */
 :root {
-  color-scheme: dark;
-  --bg: #0b0c0e;
-  --surface: #16181c;
-  --surface-2: #1f2227;
-  --surface-3: #23262c;
-  --divider: rgba(255, 255, 255, 0.06);
-  --text: #f4f5f7;
-  --text-2: #a0a7b1;
-  --text-3: #8b929c;
-  --accent: #c8f04a;
-  --accent-ink: #0b0c0e;
-  --accent-text: #c8f04a;
-  --accent-soft: rgba(200, 240, 74, 0.16);
-  --record: #ff9f43;
-  --record-text: #ffb877;
-  --record-soft: rgba(255, 159, 67, 0.14);
-  --tab-bar: rgba(11, 12, 14, 0.86);
-  --tab-active: #c8f04a;
-  --tab-cutout: #0b0c0e;
-  --scrim: rgba(0, 0, 0, 0.55);
-  --shadow-float: 0 20px 50px rgba(0, 0, 0, 0.6);
+  color-scheme: light;
+  --bg: #f3efe6;
+  --surface: #ebe5d8;
+  --surface-2: #e4ddcf;
+  --surface-3: #d9d1c0;
+  --sheet: #faf7f1;
+  --divider: rgba(70, 55, 30, 0.16);
+  --text: #1d1b17;
+  --text-2: #57524a;
+  --text-3: #736c60;
+  --accent: var(--accent-l, #b4532f);
+  --accent-ink: #fff8f1;
+  --accent-text: color-mix(in srgb, var(--accent) 88%, #000);
+  --accent-soft: color-mix(in srgb, var(--accent) 13%, transparent);
+  /* Main buttons are ink on paper; the accent is kept for small marks. */
+  --primary: #1d1b17;
+  --primary-ink: #f6f2ea;
+  --danger: #a63d2a;
+  --danger-ink: #fff8f1;
+  --record: #c98a1b;
+  --record-ink: #1d1b17;
+  --record-text: #8a5a0b;
+  --record-soft: rgba(201, 138, 27, 0.14);
+  --tab-bar: rgba(243, 239, 230, 0.92);
+  --tab-active: var(--text);
+  --tab-cutout: var(--bg);
+  --scrim: rgba(40, 30, 15, 0.32);
+  --shadow-float: 0 16px 40px rgba(60, 40, 10, 0.16);
   /* Body drawing on exercise pages */
-  --body: #30343b;
-  --body-muscle: #3b4048;
-  --body-head: #30343b;
-  --body-line: #262a30;
-  --body-outline: #5b616b;
+  --body: #e6dfd1;
+  --body-muscle: #d8cfbe;
+  --body-head: #cfc5b2;
+  --body-line: #f3efe6;
+  --body-outline: #6d6558;
   --muscle-hit: var(--accent);
 }
 
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) {
-    color-scheme: light;
-    --bg: #f3f4f1;
-    --surface: #ffffff;
-    --surface-2: #eef0eb;
-    --surface-3: #e4e6e0;
-    --divider: rgba(0, 0, 0, 0.07);
-    --text: #111315;
-    --text-2: #565c66;
-    --text-3: #6b717b;
-    --accent-ink: #111315;
-    --accent-text: #4a6400;
-    --accent-soft: #c8f04a;
-    --record-text: #a9530a;
-    --record-soft: rgba(255, 159, 67, 0.18);
-    --tab-bar: rgba(243, 244, 241, 0.9);
-    --tab-active: #111315;
-    --tab-cutout: #c8f04a;
-    --scrim: rgba(0, 0, 0, 0.35);
-    --shadow-float: 0 16px 40px rgba(0, 0, 0, 0.18);
-    --body: #e4e5e7;
-    --body-muscle: #d3d5d8;
-    --body-head: #c9cbce;
-    --body-line: #f4f4f5;
-    --body-outline: #55595f;
-    --muscle-hit: color-mix(in srgb, var(--accent) 80%, #000);
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #1c1a17;
+    --surface: #25221e;
+    --surface-2: #2e2a25;
+    --surface-3: #3a352e;
+    --sheet: #24211d;
+    --divider: rgba(238, 232, 220, 0.1);
+    --text: #eee8dc;
+    --text-2: #bdb4a4;
+    --text-3: #a39b8c;
+    --accent: var(--accent-d, #e08a62);
+    --accent-ink: #1c1a17;
+    --accent-text: color-mix(in srgb, var(--accent) 90%, #fff);
+    --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
+    --primary: var(--accent);
+    --primary-ink: #1c1a17;
+    --danger: #e5826b;
+    --danger-ink: #1c1a17;
+    --danger: #e5826b;
+  --danger-ink: #1c1a17;
+  --record: #e0a94a;
+    --record-ink: #1c1a17;
+    --record-text: #ebbe6e;
+    --record-soft: rgba(224, 169, 74, 0.14);
+    --tab-bar: rgba(28, 26, 23, 0.9);
+    --scrim: rgba(0, 0, 0, 0.5);
+    --shadow-float: 0 20px 50px rgba(0, 0, 0, 0.55);
+    --body: #34302a;
+    --body-muscle: #3d3831;
+    --body-head: #34302a;
+    --body-line: #2a2622;
+    --body-outline: #7a7164;
   }
 }
 
-:root[data-theme="light"] {
-  color-scheme: light;
-  --bg: #f3f4f1;
-  --surface: #ffffff;
-  --surface-2: #eef0eb;
-  --surface-3: #e4e6e0;
-  --divider: rgba(0, 0, 0, 0.07);
-  --text: #111315;
-  --text-2: #565c66;
-  --text-3: #6b717b;
-  --accent-ink: #111315;
-  --accent-text: #4a6400;
-  --accent-soft: #c8f04a;
-  --record-text: #a9530a;
-  --record-soft: rgba(255, 159, 67, 0.18);
-  --tab-bar: rgba(243, 244, 241, 0.9);
-  --tab-active: #111315;
-  --tab-cutout: #c8f04a;
-  --scrim: rgba(0, 0, 0, 0.35);
-  --shadow-float: 0 16px 40px rgba(0, 0, 0, 0.18);
-  --body: #e4e5e7;
-  --body-muscle: #d3d5d8;
-  --body-head: #c9cbce;
-  --body-line: #f4f4f5;
-  --body-outline: #55595f;
-  --muscle-hit: color-mix(in srgb, var(--accent) 80%, #000);
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #1c1a17;
+  --surface: #25221e;
+  --surface-2: #2e2a25;
+  --surface-3: #3a352e;
+  --sheet: #24211d;
+  --divider: rgba(238, 232, 220, 0.1);
+  --text: #eee8dc;
+  --text-2: #bdb4a4;
+  --text-3: #a39b8c;
+  --accent: var(--accent-d, #e08a62);
+  --accent-ink: #1c1a17;
+  --accent-text: color-mix(in srgb, var(--accent) 90%, #fff);
+  --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
+  --primary: var(--accent);
+  --primary-ink: #1c1a17;
+  --danger: #e5826b;
+  --danger-ink: #1c1a17;
+  --record: #e0a94a;
+  --record-ink: #1c1a17;
+  --record-text: #ebbe6e;
+  --record-soft: rgba(224, 169, 74, 0.14);
+  --tab-bar: rgba(28, 26, 23, 0.9);
+  --scrim: rgba(0, 0, 0, 0.5);
+  --shadow-float: 0 20px 50px rgba(0, 0, 0, 0.55);
+  --body: #34302a;
+  --body-muscle: #3d3831;
+  --body-head: #34302a;
+  --body-line: #2a2622;
+  --body-outline: #7a7164;
 }

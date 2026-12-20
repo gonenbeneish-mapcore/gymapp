@@ -107,7 +107,7 @@ function Stepper({ label, value, onChange }: { label: string; value: number; onC
         >
           −
         </button>
-        <span className="min-w-[2.5ch] text-center font-display text-[28px] font-bold tabular" aria-live="polite">
+        <span className="min-w-[2.5ch] text-center font-display text-[28px] font-semibold tabular" aria-live="polite">
           {value}
         </span>
         <button
