@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { GroupedList, ListRow } from "../ui/list";
 import { ChevronLeftIcon, PlayIcon } from "../ui/icons";
@@ -9,8 +9,7 @@ import type { Exercise } from "../data/types";
 import { HowTo, MachineInfo, Mistakes } from "./ExerciseGuide";
 import { EQUIPMENT_LABEL, MUSCLE_LABEL } from "../domain/labels";
 import { exerciseMeta } from "../domain/exerciseSearch";
-import { exerciseHistory, type SetRef } from "../domain/exerciseStats";
-import { kg, shortDate } from "../domain/format";
+import { ExerciseProgress } from "./ExerciseProgress";
 
 export function ExerciseDetailPage() {
   const { id } = useParams();
@@ -32,7 +31,6 @@ function Detail({ exercise: e }: { exercise: Exercise }) {
   const note = useExerciseNote(e.id);
   const completed = useCompletedSessions();
   const all = useExerciseMap();
-  const history = useMemo(() => (completed ? exerciseHistory(e.id, completed) : undefined), [e.id, completed]);
   const alternatives = (all ? e.alternatives.map((a) => all.get(a)) : []).filter((a): a is Exercise => !!a);
 
   // Back returns to the list with its filters; a link opened directly goes to the bank.
@@ -78,7 +76,7 @@ function Detail({ exercise: e }: { exercise: Exercise }) {
 
         {e.equipment === "machine" || e.equipment === "cable" ? <MachineInfo exercise={e} note={note ?? undefined} /> : null}
 
-        {history ? <YourHistory times={history.times} last={history.last} best={history.best} /> : null}
+        {completed ? <ExerciseProgress exerciseId={e.id} completed={completed} timed={e.timed} /> : null}
 
         {note?.mySetup ? (
           <section aria-labelledby="setup" className="flex flex-col gap-1.5 border-y border-divider py-4">
@@ -183,31 +181,3 @@ function MuscleLine({ label, items, strong }: { label: string; items: string[]; 
   );
 }
 
-function YourHistory({ times, last, best }: { times: number; last?: SetRef; best?: SetRef }) {
-  const set = (s: SetRef) => (s.kg ? `${kg(s.kg)} kg × ${s.reps}` : `${s.reps} reps`);
-  return (
-    <section aria-labelledby="yours" className="flex flex-col gap-3 border-y border-divider py-4">
-      <h2 id="yours" className="text-[15px] font-bold">
-        Your history
-      </h2>
-      {times === 0 || !last || !best ? (
-        <p className="text-[15px] text-ink-2">Not logged yet. Your best and last sets will show here.</p>
-      ) : (
-        <div className="grid grid-cols-3 gap-3">
-          <Stat label="Workouts" value={String(times)} />
-          <Stat label={`Last · ${shortDate(last.at)}`} value={set(last)} />
-          <Stat label={`Best · ${shortDate(best.at)}`} value={set(best)} accent />
-        </div>
-      )}
-    </section>
-  );
-}
-
-function Stat({ label, value, accent }: { label: string; value: string; accent?: boolean }) {
-  return (
-    <div className="min-w-0">
-      <div className={`font-display text-[17px] font-semibold tabular ${accent ? "text-accent-text" : ""}`}>{value}</div>
-      <div className="mt-0.5 truncate text-xs font-semibold text-ink-3">{label}</div>
-    </div>
-  );
-}

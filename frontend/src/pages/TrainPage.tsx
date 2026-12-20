@@ -325,7 +325,7 @@ export function TrainPage() {
             <button
               type="button"
               onClick={() => setConfirmDelete(true)}
-              className="h-11 self-center px-3 text-sm font-semibold text-record-text"
+              className="h-11 self-center px-3 text-sm font-semibold text-danger"
             >
               Delete workout
             </button>
