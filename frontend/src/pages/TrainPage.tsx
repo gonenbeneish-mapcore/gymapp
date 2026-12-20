@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import clsx from "clsx";
 import { Screen, ScreenHeader, Section } from "../ui/layout";
-import { GroupedList, ListRow, Tile } from "../ui/list";
+import { GroupedList, ListRow } from "../ui/list";
 import { buttonClass } from "../ui/buttonClass";
 import { Button } from "../ui/Button";
 import { Sheet } from "../ui/Sheet";
@@ -20,16 +20,6 @@ import { clock, shortDate, thousands } from "../domain/format";
 import { exerciseSummary } from "../domain/workout";
 import { useNow } from "../lib/useNow";
 import { BackupReminder } from "./BackupReminder";
-
-/** Tile label: a single-letter last word ("Full Body A" → A), else two letters from the first word (Push → Ph). */
-function initials(name: string) {
-  const words = name.trim().split(/\s+/);
-  const last = words[words.length - 1] ?? "";
-  if (words.length > 1 && last.length === 1) return last.toUpperCase();
-  const word = words[0] ?? "";
-  if (word.length < 2) return word.toUpperCase();
-  return word[0].toUpperCase() + word[word.length - 1].toLowerCase();
-}
 
 function muscleLine(w: Workout, exercises: Map<string, Exercise>) {
   const counts = new Map<string, number>();
@@ -118,33 +108,33 @@ export function TrainPage() {
       {active ? null : <BackupReminder />}
 
       {loading ? (
-        <div className="h-[300px] rounded-hero bg-surface" aria-busy="true" />
+        <div className="h-[260px]" aria-busy="true" />
       ) : active ? (
         <ResumeCard session={active} />
       ) : next ? (
         <section
           aria-label="Next workout"
-          className="flex animate-rise flex-col gap-[18px] rounded-hero bg-[#c8f04a] px-[22px] pt-[22px] pb-5 text-[#0b0c0e] [animation-delay:.05s]"
+          className="flex animate-rise flex-col gap-[18px] [animation-delay:.05s]"
         >
-          <div className="flex items-center justify-between text-[13px] opacity-70">
-            <span className="font-bold uppercase tracking-[0.08em]">Next up</span>
-            <span className="font-semibold">
+          <div className="flex items-center justify-between text-[12px]">
+            <span className="font-semibold uppercase tracking-[0.14em] text-accent-text">Next up</span>
+            <span className="font-medium text-ink-3">
               {lastDone(next, completed) ? `Last: ${shortDate(lastDone(next, completed)!)}` : "Not done yet"}
             </span>
           </div>
           <div>
-            <h2 className="font-display text-[40px] font-bold leading-none tracking-[-0.03em]">{next.name}</h2>
-            <p className="mt-2 text-[15px] font-semibold opacity-75">{muscleLine(next, exercises)}</p>
+            <h2 className="font-display text-[40px] font-medium leading-[1.02] tracking-[-0.02em]">{next.name}</h2>
+            <p className="mt-2 text-[15px] text-ink-2">{muscleLine(next, exercises)}</p>
           </div>
-          <div className="flex gap-[22px]">
+          <div className="flex gap-7 border-t border-divider pt-4">
             {[
               [String(next.exercises.length), "exercises"],
               [String(setCount(next)), "sets"],
               [`~${estimateMinutes(next)}`, "minutes"],
             ].map(([n, l]) => (
               <div key={l}>
-                <div className="font-display text-[22px] font-bold">{n}</div>
-                <div className="text-xs font-semibold opacity-70">{l}</div>
+                <div className="font-display text-[26px] font-medium leading-none tabular">{n}</div>
+                <div className="mt-1 text-xs text-ink-3">{l}</div>
               </div>
             ))}
           </div>
@@ -152,7 +142,7 @@ export function TrainPage() {
             type="button"
             disabled={starting}
             onClick={() => start(next)}
-            className={buttonClass({ variant: "dark", size: "lg", block: true })}
+            className={buttonClass({ variant: "primary", size: "lg", block: true })}
           >
             <PlayIcon />
             Start workout
@@ -180,15 +170,15 @@ export function TrainPage() {
                 <div
                   aria-label={`${label}${trained ? ", trained" : ""}`}
                   className={clsx(
-                    "flex h-[38px] w-[38px] items-center justify-center rounded-full",
+                    "flex h-8 w-8 items-center justify-center rounded-full",
                     trained && "bg-accent text-accent-ink",
-                    !trained && isToday && "border-2 border-dashed border-accent",
-                    !trained && !isToday && "bg-surface",
+                    !trained && isToday && "border-[1.5px] border-ink",
+                    !trained && !isToday && "border border-divider",
                   )}
                 >
                   {trained ? <CheckIcon size={16} /> : null}
                 </div>
-                <span className={clsx("text-xs font-semibold", isToday ? "text-ink" : "text-ink-3")}>{label}</span>
+                <span className={clsx("text-xs", isToday ? "font-semibold text-ink" : "text-ink-3")}>{label}</span>
               </div>
             );
           })}
@@ -230,7 +220,7 @@ export function TrainPage() {
           className="animate-rise [animation-delay:.19s]"
         >
           {workouts.length === 0 ? (
-            <p className="rounded-panel bg-surface px-4 py-6 text-center text-[15px] text-ink-2">
+            <p className="border-y border-divider px-4 py-6 text-center text-[15px] text-ink-2">
               No workouts yet. Tap New to make your first plan.
             </p>
           ) : null}
@@ -246,9 +236,9 @@ export function TrainPage() {
 
       {workouts && !program.length ? (
         <Section title="Programs" className="animate-rise [animation-delay:.24s]">
-          <div className="flex flex-col gap-3 rounded-panel bg-surface p-4">
+          <div className="flex flex-col gap-3 border-y border-divider py-4">
             <div>
-              <h3 className="font-display text-xl font-bold">{BEGINNER_3DAY.name}</h3>
+              <h3 className="font-display text-xl font-semibold">{BEGINNER_3DAY.name}</h3>
               <p className="mt-1 text-sm text-ink-2">{BEGINNER_3DAY.summary}</p>
             </div>
             <div className="flex gap-2">
@@ -293,7 +283,7 @@ export function TrainPage() {
             <Button
               size="lg"
               block
-              className="!bg-record !text-[#0b0c0e]"
+              className="!bg-danger !text-danger-ink"
               onClick={async () => {
                 await deleteWorkout(preview.id);
                 setConfirmDelete(false);
@@ -309,7 +299,7 @@ export function TrainPage() {
         ) : preview && exercises ? (
           <div className="flex flex-col gap-4">
             <div>
-              <h2 className="font-display text-[28px] font-bold tracking-[-0.02em]">{preview.name}</h2>
+              <h2 className="font-display text-[28px] font-semibold tracking-[-0.02em]">{preview.name}</h2>
               <p className="mt-1 text-sm text-ink-2">
                 {plural(preview.exercises.length, "exercise")} · {plural(setCount(preview), "set")} · ~{estimateMinutes(preview)} min
               </p>
@@ -360,7 +350,6 @@ function WorkoutRow({ w, completed, onOpen }: { w: Workout; completed: Session[]
   const last = completed ? lastDone(w, completed) : undefined;
   return (
     <ListRow
-      leading={<Tile>{initials(w.name)}</Tile>}
       title={w.name}
       subtitle={`${plural(w.exercises.length, "exercise")} · ${last ? `last ${shortDate(last)}` : "not done yet"}`}
       chevron
@@ -375,16 +364,16 @@ function ResumeCard({ session }: { session: Session }) {
   return (
     <section
       aria-label="Workout in progress"
-      className="flex animate-rise flex-col gap-4 rounded-hero bg-[#c8f04a] px-[22px] pt-[22px] pb-5 text-[#0b0c0e]"
+      className="flex animate-rise flex-col gap-4"
     >
-      <span className="text-[13px] font-bold uppercase tracking-[0.08em] opacity-70">In progress</span>
+      <span className="text-[12px] font-semibold uppercase tracking-[0.14em] text-accent-text">In progress</span>
       <div>
-        <h2 className="font-display text-[40px] font-bold leading-none tracking-[-0.03em]">{session.name}</h2>
-        <p className="mt-2 text-[15px] font-semibold tabular opacity-75">
+        <h2 className="font-display text-[40px] font-medium leading-[1.02] tracking-[-0.02em]">{session.name}</h2>
+        <p className="mt-2 text-[15px] tabular text-ink-2">
           {clock((now - session.startedAt) / 1000)} · {doneSetCount(session)} of {total} sets
         </p>
       </div>
-      <Link to="/session" className={buttonClass({ variant: "dark", size: "lg", block: true })}>
+      <Link to="/session" className={buttonClass({ variant: "primary", size: "lg", block: true })}>
         <PlayIcon />
         Resume workout
       </Link>

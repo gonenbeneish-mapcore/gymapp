@@ -18,7 +18,7 @@ export function Segmented<T extends string>({
     <div
       role="radiogroup"
       aria-label={label}
-      className={clsx("inline-flex rounded-full bg-surface p-1", className)}
+      className={clsx("inline-flex rounded-full bg-surface p-[3px]", className)}
     >
       {options.map((o) => {
         const on = o.value === value;
@@ -31,7 +31,7 @@ export function Segmented<T extends string>({
             onClick={() => onChange(o.value)}
             className={clsx(
               "h-9 flex-1 rounded-full px-3.5 text-[13px] transition-colors",
-              on ? "bg-ink font-bold text-bg" : "font-semibold text-ink-2",
+              on ? "bg-bg font-semibold text-ink shadow-[0_1px_3px_rgba(0,0,0,.12)]" : "font-medium text-ink-2",
             )}
           >
             {o.label}
@@ -62,11 +62,11 @@ export function Chip({
         "h-10 shrink-0 rounded-full px-4 text-sm transition-colors",
         selected
           ? tone === "accent"
-            ? "bg-accent-soft font-bold text-accent-text"
-            : "bg-ink font-bold text-bg"
+            ? "bg-accent-soft font-semibold text-accent-text"
+            : "bg-ink font-semibold text-bg"
           : tone === "accent"
-            ? "bg-transparent font-semibold text-ink-2"
-            : "bg-surface font-semibold text-ink",
+            ? "bg-transparent font-medium text-ink-2"
+            : "bg-transparent font-medium text-ink ring-1 ring-inset ring-[var(--divider)]",
       )}
     >
       {children}
@@ -95,7 +95,7 @@ export function Switch({
         checked ? "justify-end bg-accent" : "justify-start bg-surface-3",
       )}
     >
-      <span className={clsx("h-[26px] w-[26px] rounded-full", checked ? "bg-[#0b0c0e]" : "bg-ink-2")} />
+      <span className={clsx("h-[26px] w-[26px] rounded-full", checked ? "bg-accent-ink" : "bg-bg")} />
     </button>
   );
 }

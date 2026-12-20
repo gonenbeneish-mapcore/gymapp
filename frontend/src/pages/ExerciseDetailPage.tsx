@@ -54,7 +54,7 @@ function Detail({ exercise: e }: { exercise: Exercise }) {
 
       <div className="flex flex-col gap-6 px-5 pt-5">
         <header className="animate-rise">
-          <h1 className="font-display text-[30px] font-bold leading-[1.1] tracking-[-0.02em]">{e.name}</h1>
+          <h1 className="font-display text-[30px] font-semibold leading-[1.1] tracking-[-0.02em]">{e.name}</h1>
           <div className="mt-2.5 flex flex-wrap gap-1.5">
             <Tag>{EQUIPMENT_LABEL[e.equipment]}</Tag>
             {e.source ? <Tag>{[e.source.brand, e.source.model].filter(Boolean).join(" ")}</Tag> : null}
@@ -62,7 +62,7 @@ function Detail({ exercise: e }: { exercise: Exercise }) {
           <p className="mt-3.5 text-[15px] leading-relaxed text-ink-2">{e.description}</p>
         </header>
 
-        <section aria-labelledby="muscles" className="flex flex-col gap-2.5 rounded-panel bg-surface p-4">
+        <section aria-labelledby="muscles" className="flex flex-col gap-2.5 border-y border-divider py-4">
           <h2 id="muscles" className="text-[15px] font-bold">
             Muscles worked
           </h2>
@@ -81,7 +81,7 @@ function Detail({ exercise: e }: { exercise: Exercise }) {
         {history ? <YourHistory times={history.times} last={history.last} best={history.best} /> : null}
 
         {note?.mySetup ? (
-          <section aria-labelledby="setup" className="flex flex-col gap-1.5 rounded-panel bg-surface p-4">
+          <section aria-labelledby="setup" className="flex flex-col gap-1.5 border-y border-divider py-4">
             <h2 id="setup" className="text-[15px] font-bold">
               My setup
             </h2>
@@ -94,7 +94,7 @@ function Detail({ exercise: e }: { exercise: Exercise }) {
             href={e.videoUrl}
             target="_blank"
             rel="noreferrer"
-            className="flex h-12 items-center justify-center gap-2 rounded-2xl bg-surface font-semibold text-accent-text"
+            className="flex h-12 items-center justify-center gap-2 rounded-[12px] font-semibold text-accent-text ring-1 ring-inset ring-[var(--divider)]"
           >
             <PlayIcon size={16} />
             Watch how it's done
@@ -186,7 +186,7 @@ function MuscleLine({ label, items, strong }: { label: string; items: string[]; 
 function YourHistory({ times, last, best }: { times: number; last?: SetRef; best?: SetRef }) {
   const set = (s: SetRef) => (s.kg ? `${kg(s.kg)} kg × ${s.reps}` : `${s.reps} reps`);
   return (
-    <section aria-labelledby="yours" className="flex flex-col gap-3 rounded-panel bg-surface p-4">
+    <section aria-labelledby="yours" className="flex flex-col gap-3 border-y border-divider py-4">
       <h2 id="yours" className="text-[15px] font-bold">
         Your history
       </h2>
@@ -206,7 +206,7 @@ function YourHistory({ times, last, best }: { times: number; last?: SetRef; best
 function Stat({ label, value, accent }: { label: string; value: string; accent?: boolean }) {
   return (
     <div className="min-w-0">
-      <div className={`font-display text-[17px] font-bold tabular ${accent ? "text-accent-text" : ""}`}>{value}</div>
+      <div className={`font-display text-[17px] font-semibold tabular ${accent ? "text-accent-text" : ""}`}>{value}</div>
       <div className="mt-0.5 truncate text-xs font-semibold text-ink-3">{label}</div>
     </div>
   );

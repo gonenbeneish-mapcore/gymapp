@@ -68,7 +68,7 @@ export function SummaryPage() {
           <CheckIcon size={28} />
         </div>
         <div>
-          <h1 className="font-display text-[30px] font-bold leading-[1.05] tracking-[-0.03em]">Workout done</h1>
+          <h1 className="font-display text-[30px] font-semibold leading-[1.05] tracking-[-0.02em]">Workout done</h1>
           <p className="mt-1 text-sm text-ink-2">
             {session.name} ·{" "}
             {new Date(session.startedAt).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}
@@ -79,7 +79,7 @@ export function SummaryPage() {
       {data.records.length > 0 ? (
         <section
           aria-label="New records"
-          className="relative animate-rise overflow-hidden rounded-[24px] bg-record px-[18px] pt-[18px] pb-2 text-[#0b0c0e] [animation-delay:.15s]"
+          className="relative animate-rise overflow-hidden rounded-[24px] bg-record px-[18px] pt-[18px] pb-2 text-record-ink [animation-delay:.15s]"
         >
           <div className="flex items-center gap-2 text-[13px] font-extrabold uppercase tracking-[0.06em]">
             <TrophyIcon size={18} />
@@ -93,7 +93,7 @@ export function SummaryPage() {
                   {r.kind === "heaviest" ? "Heaviest set" : `Most reps at ${kg(r.kg)} kg`} · was {kg(r.previous.kg)} × {r.previous.reps}
                 </div>
               </div>
-              <div className="font-display text-2xl font-bold tabular">
+              <div className="font-display text-2xl font-semibold tabular">
                 {kg(r.kg)} × {r.reps}
               </div>
             </div>
@@ -113,10 +113,10 @@ export function SummaryPage() {
 
       {data.comparisons.length > 0 ? (
         <section aria-label="Compared with last time" className="flex animate-rise flex-col gap-2.5 [animation-delay:.45s]">
-          <h2 className="font-display text-lg font-bold">
+          <h2 className="font-display text-lg font-semibold">
             {data.comparisons.some((c) => c.trend !== "new") ? `vs last ${session.name}` : "Best sets"}
           </h2>
-          <div className="overflow-hidden rounded-panel bg-surface [&>*+*]:border-t [&>*+*]:border-divider">
+          <div className="border-y border-divider [&>*+*]:border-t [&>*+*]:border-divider [&>*]:!px-0">
             {data.comparisons.map((c) => (
               <div key={c.exerciseId} className="flex items-center gap-3 px-4 py-[11px]">
                 <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{name(c.exerciseId)}</span>
@@ -132,8 +132,8 @@ export function SummaryPage() {
 
       {data.nextTime.length > 0 ? (
         <section aria-label="Next time" className="flex animate-rise flex-col gap-2.5 [animation-delay:.5s]">
-          <h2 className="font-display text-lg font-bold">Next time</h2>
-          <div className="overflow-hidden rounded-panel bg-surface [&>*+*]:border-t [&>*+*]:border-divider">
+          <h2 className="font-display text-lg font-semibold">Next time</h2>
+          <div className="border-y border-divider [&>*+*]:border-t [&>*+*]:border-divider [&>*]:!px-0">
             {data.nextTime.map(({ exerciseId, text }) => (
               <div key={exerciseId} className="px-4 py-[11px]">
                 <div className="flex items-baseline justify-between gap-3">
@@ -155,7 +155,7 @@ export function SummaryPage() {
       ) : null}
 
       <section aria-label="How it felt" className="flex animate-rise flex-col gap-2.5 [animation-delay:.6s]">
-        <h2 className="font-display text-lg font-bold">How did it feel?</h2>
+        <h2 className="font-display text-lg font-semibold">How did it feel?</h2>
         <div className="grid grid-cols-5 gap-1.5">
           {FEEL.map((label, i) => {
             const on = feelValue === i + 1;
@@ -203,8 +203,8 @@ export function SummaryPage() {
 
 function Stat({ value, label, accent }: { value: string; label: string; accent?: boolean }) {
   return (
-    <div className="rounded-[18px] bg-surface p-3.5">
-      <div className="font-display text-2xl font-bold tabular">{value}</div>
+    <div className="border-t border-divider pt-3">
+      <div className="font-display text-2xl font-semibold tabular">{value}</div>
       <div className={clsx("mt-0.5 text-xs font-semibold", accent ? "text-accent-text" : "text-ink-3")}>{label}</div>
     </div>
   );

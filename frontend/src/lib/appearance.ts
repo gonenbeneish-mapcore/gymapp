@@ -1,11 +1,12 @@
 export type ThemePref = "system" | "dark" | "light";
 
+/** Each accent has a deeper shade for paper (light) and a softer one for charcoal (dark). */
 export const ACCENTS = [
-  { id: "lime", name: "Lime", hex: "#c8f04a" },
-  { id: "cyan", name: "Cyan", hex: "#4fd8eb" },
-  { id: "amber", name: "Amber", hex: "#ffc94a" },
-  { id: "violet", name: "Violet", hex: "#b79cff" },
-  { id: "pink", name: "Pink", hex: "#ff8cc6" },
+  { id: "clay", name: "Terracotta", light: "#b4532f", dark: "#e08a62" },
+  { id: "moss", name: "Moss", light: "#4f6b3a", dark: "#9dbb7e" },
+  { id: "ink", name: "Ink blue", light: "#2f5277", dark: "#8fb0d6" },
+  { id: "plum", name: "Plum", light: "#7d3f62", dark: "#d197b6" },
+  { id: "ochre", name: "Ochre", light: "#9a6a12", dark: "#dcae55" },
 ] as const;
 
 export type AccentId = (typeof ACCENTS)[number]["id"];
@@ -36,7 +37,7 @@ export function getTheme(): ThemePref {
 
 export function getAccent(): AccentId {
   const v = read(ACCENT_KEY);
-  return ACCENTS.some((a) => a.id === v) ? (v as AccentId) : "lime";
+  return ACCENTS.some((a) => a.id === v) ? (v as AccentId) : "clay";
 }
 
 /** Apply saved appearance to <html>. Call once at startup and after changes. */
@@ -45,20 +46,10 @@ export function applyAppearance(theme = getTheme(), accent = getAccent()) {
   if (theme === "system") root.removeAttribute("data-theme");
   else root.setAttribute("data-theme", theme);
 
-  const hex = ACCENTS.find((a) => a.id === accent)?.hex ?? ACCENTS[0].hex;
-  root.style.setProperty("--accent", hex);
-  // On dark backgrounds the accent doubles as text colour; light mode keeps its darker token.
-  if (accent === "lime") {
-    root.style.removeProperty("--accent-text");
-    root.style.removeProperty("--accent-soft");
-    root.style.removeProperty("--tab-active");
-  } else {
-    const isLight =
-      theme === "light" || (theme === "system" && matchMedia("(prefers-color-scheme: light)").matches);
-    root.style.setProperty("--accent-text", isLight ? "#111315" : hex);
-    root.style.setProperty("--accent-soft", isLight ? hex : `${hex}29`);
-    root.style.setProperty("--tab-active", isLight ? "#111315" : hex);
-  }
+  // tokens.css derives every accent shade from these two.
+  const a = ACCENTS.find((x) => x.id === accent) ?? ACCENTS[0];
+  root.style.setProperty("--accent-l", a.light);
+  root.style.setProperty("--accent-d", a.dark);
 }
 
 export function saveTheme(theme: ThemePref) {

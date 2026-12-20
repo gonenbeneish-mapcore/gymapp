@@ -200,7 +200,7 @@ function ActiveSession({
           <ChevronDownIcon size={20} />
         </Link>
         <div className="text-center">
-          <div className="font-display text-[22px] font-bold tabular tracking-[-0.01em]">
+          <div className="font-display text-[22px] font-semibold tabular tracking-[-0.01em]">
             {clock((now - session.startedAt) / 1000)}
           </div>
           <div className="text-xs font-semibold text-ink-3">
@@ -250,7 +250,7 @@ function ActiveSession({
         <section>
           <div className="flex items-start gap-3">
             <div className="min-w-0 flex-1">
-              <h1 className="font-display text-[30px] font-bold leading-[1.05] tracking-[-0.03em]">
+              <h1 className="font-display text-[30px] font-semibold leading-[1.05] tracking-[-0.02em]">
                 {info?.name ?? ex.exerciseId}
               </h1>
               {info ? (
@@ -356,7 +356,7 @@ function ActiveSession({
         ) : null}
 
         {askCalibration ? (
-          <section aria-label="How did that set feel" className="flex flex-col gap-2 rounded-[18px] bg-surface p-4 animate-rise">
+          <section aria-label="How did that set feel" className="flex flex-col gap-2 border-y border-divider py-4 animate-rise">
             <div className="text-[15px] font-bold">
               How many more reps could you have done at {kg(ex.sets[ex.sets.length - 1].kg)} kg?
             </div>
@@ -384,7 +384,7 @@ function ActiveSession({
         ) : null}
 
         {askEffort ? (
-          <section aria-label="How hard was the last set" className="flex flex-col gap-2.5 rounded-[18px] bg-surface p-4 animate-rise">
+          <section aria-label="How hard was the last set" className="flex flex-col gap-2.5 border-y border-divider py-4 animate-rise">
             <div>
               <div className="text-[15px] font-bold">How many more reps could you have done on the last set?</div>
               {effortTarget ? <div className="mt-0.5 text-[13px] text-ink-2">The aim was {effortTarget}.</div> : null}
@@ -395,7 +395,7 @@ function ActiveSession({
                   key={n}
                   type="button"
                   onClick={() => onEffort(n)}
-                  className="h-12 rounded-[14px] bg-surface-3 font-display text-lg font-bold"
+                  className="h-12 rounded-[14px] bg-surface-3 font-display text-lg font-semibold"
                 >
                   {n === 4 ? "4+" : n}
                 </button>
@@ -448,7 +448,7 @@ function ActiveSession({
           <div className="flex items-center gap-3.5">
             <RestRing fraction={session.restTotalMs ? restLeftMs! / session.restTotalMs : 0} />
             <div className="min-w-0 flex-1">
-              <div className="font-display text-[40px] font-bold leading-none tabular tracking-[-0.02em]">
+              <div className="font-display text-[40px] font-semibold leading-none tabular tracking-[-0.02em]">
                 {clock(Math.ceil(restLeftMs! / 1000))}
               </div>
               <div className="mt-1 truncate text-[13px] text-ink-2">Then {nextUp}</div>
@@ -483,18 +483,18 @@ function ActiveSession({
       ) : restOver ? (
         <div
           role="status"
-          className="fixed inset-x-3 bottom-[calc(16px+env(safe-area-inset-bottom))] z-20 mx-auto flex max-w-[calc(28rem-24px)] animate-restpulse items-center gap-3 rounded-[26px] bg-record p-[18px] text-[#0b0c0e]"
+          className="fixed inset-x-3 bottom-[calc(16px+env(safe-area-inset-bottom))] z-20 mx-auto flex max-w-[calc(28rem-24px)] animate-restpulse items-center gap-3 rounded-[26px] bg-record p-[18px] text-record-ink"
         >
           <div className="min-w-0 flex-1">
             <div className="text-[13px] font-extrabold uppercase tracking-[0.06em]">Rest's over — go</div>
-            <div className="mt-1 truncate font-display text-[22px] font-bold">
+            <div className="mt-1 truncate font-display text-[22px] font-semibold">
               {nextUp.charAt(0).toUpperCase() + nextUp.slice(1)}
             </div>
           </div>
           <button
             type="button"
             onClick={() => void update((s) => ({ ...s, restEndsAt: null }))}
-            className="h-[52px] rounded-2xl bg-[#0b0c0e] px-[18px] text-base font-bold text-record"
+            className="h-[52px] rounded-2xl bg-record-ink px-[18px] text-base font-semibold text-record"
           >
             OK
           </button>
@@ -564,12 +564,12 @@ function ActiveSession({
       >
         {confirmDiscard ? (
           <div className="flex flex-col gap-3">
-            <h2 className="font-display text-2xl font-bold">Discard this workout?</h2>
+            <h2 className="font-display text-2xl font-semibold">Discard this workout?</h2>
             <p className="text-sm text-ink-2">All sets logged in this workout will be deleted. This can't be undone.</p>
             <Button
               size="lg"
               block
-              className="!bg-record !text-[#0b0c0e]"
+              className="!bg-danger !text-danger-ink"
               onClick={async () => {
                 await discardSession(session.id);
                 navigate("/train", { replace: true });
@@ -583,7 +583,7 @@ function ActiveSession({
           </div>
         ) : (
           <div className="flex flex-col gap-3">
-            <h2 className="font-display text-2xl font-bold">Finish {session.name}?</h2>
+            <h2 className="font-display text-2xl font-semibold">Finish {session.name}?</h2>
             <p className="text-sm text-ink-2">
               {doneSetCount(session)} of {totalSets} sets logged. Unticked sets won't be saved.
             </p>
@@ -652,7 +652,7 @@ function SetRow({
 }) {
   const prev = set.prevKg != null && set.prevReps != null ? `${kg(set.prevKg)} × ${set.prevReps}` : "—";
   const valueCls = clsx(
-    "h-12 rounded-[14px] font-display text-xl font-bold tabular",
+    "h-12 rounded-[14px] font-display text-xl font-semibold tabular",
     state === "active" ? "bg-surface-3 text-ink" : "bg-transparent",
     state === "done" && "text-ink",
     state === "later" && "text-ink-3",
@@ -670,7 +670,7 @@ function SetRow({
         onClick={onType}
         aria-label={`Set ${label}, ${SET_TYPE_LABEL[set.type]}. Tap to change type`}
         className={clsx(
-          "h-11 rounded-xl font-display text-base font-bold",
+          "h-11 rounded-xl font-display text-base font-semibold",
           set.type === "normal" ? (state === "active" ? "text-ink" : "text-ink-3") : "text-record-text",
         )}
       >
@@ -754,7 +754,7 @@ function SetupForm({ exerciseName, initial, onSave }: { exerciseName: string; in
         onSave(value);
       }}
     >
-      <h2 className="font-display text-2xl font-bold">My setup</h2>
+      <h2 className="font-display text-2xl font-semibold">My setup</h2>
       <label htmlFor="setup" className="text-sm text-ink-2">
         How you set up {exerciseName || "this machine"} — shown every time you do it.
       </label>
@@ -797,7 +797,7 @@ function StackChips({
               aria-pressed={w === current}
               onClick={() => onPick(w)}
               className={clsx(
-                "h-10 min-w-[48px] shrink-0 rounded-xl px-2.5 font-display text-[16px] font-bold tabular",
+                "h-10 min-w-[48px] shrink-0 rounded-xl px-2.5 font-display text-[16px] font-semibold tabular",
                 w === current ? "bg-accent text-accent-ink" : "bg-surface-2 text-ink",
               )}
             >

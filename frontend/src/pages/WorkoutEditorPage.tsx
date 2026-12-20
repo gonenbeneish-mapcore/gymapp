@@ -122,7 +122,7 @@ function Editor({ workout: w }: { workout: Workout }) {
           placeholder="Push Day"
           autoComplete="off"
           enterKeyHint="done"
-          className="mt-1 block w-full border-0 border-b border-divider bg-transparent pb-2 pt-1 font-display text-[30px] font-bold text-ink outline-none placeholder:text-ink-3 focus:border-accent"
+          className="mt-1 block w-full border-0 border-b border-divider bg-transparent pb-2 pt-1 font-display text-[30px] font-semibold text-ink outline-none placeholder:text-ink-3 focus:border-accent"
         />
         <p className="mt-2 text-sm text-ink-3">
           {w.exercises.length} {w.exercises.length === 1 ? "exercise" : "exercises"} · {sets} {sets === 1 ? "set" : "sets"}
@@ -131,7 +131,7 @@ function Editor({ workout: w }: { workout: Workout }) {
 
       <section aria-label="Exercises" className="flex flex-col gap-2">
         {w.exercises.length === 0 ? (
-          <p className="rounded-panel bg-surface px-4 py-6 text-center text-[15px] text-ink-2">
+          <p className="border-y border-divider px-4 py-6 text-center text-[15px] text-ink-2">
             No exercises yet. Add the first one below.
           </p>
         ) : null}
@@ -192,7 +192,7 @@ function Editor({ workout: w }: { workout: Workout }) {
                     className="flex h-11 items-center justify-between rounded-xl bg-surface-2 px-3.5 text-sm"
                   >
                     <span className="font-semibold">Reps per set</span>
-                    <span className="font-display font-bold tabular text-ink-2">{targetLabel(sharedRepTarget(x))}</span>
+                    <span className="font-display font-semibold tabular text-ink-2">{targetLabel(sharedRepTarget(x))}</span>
                   </button>
                   <button
                     type="button"
@@ -200,7 +200,7 @@ function Editor({ workout: w }: { workout: Workout }) {
                     className="flex h-11 items-center justify-between rounded-xl bg-surface-2 px-3.5 text-sm"
                   >
                     <span className="font-semibold">Rest between sets</span>
-                    <span className="font-display font-bold tabular text-ink-2">{restLabel(rest)}</span>
+                    <span className="font-display font-semibold tabular text-ink-2">{restLabel(rest)}</span>
                   </button>
                   {info?.equipment !== "bodyweight" ? (
                     <button
@@ -383,7 +383,7 @@ function Editor({ workout: w }: { workout: Workout }) {
           <Button
             size="lg"
             block
-            className="!bg-record !text-[#0b0c0e]"
+            className="!bg-danger !text-danger-ink"
             onClick={async () => {
               await deleteWorkout(w.id);
               navigate("/train", { replace: true });
@@ -439,7 +439,7 @@ function PlannedSetRow({
   onRemove?: () => void;
 }) {
   const type = set.type ?? "normal";
-  const cell = "h-11 rounded-xl bg-surface-2 font-display text-[17px] font-bold tabular active:bg-surface-3";
+  const cell = "h-11 rounded-xl bg-surface-2 font-display text-[17px] font-semibold tabular active:bg-surface-3";
   return (
     <div className="grid grid-cols-[44px_1fr_1fr_36px] items-center gap-2">
       <button
@@ -447,7 +447,7 @@ function PlannedSetRow({
         onClick={onType}
         aria-label={`Set ${label}, ${SET_TYPE_LABEL[type]}. Tap to change type`}
         className={clsx(
-          "h-11 rounded-xl font-display text-base font-bold",
+          "h-11 rounded-xl font-display text-base font-semibold",
           type === "normal" ? "text-ink-2" : "bg-accent-soft text-accent-text",
         )}
       >
@@ -524,7 +524,7 @@ function ExercisePicker({
     <div role="dialog" aria-modal="true" aria-label="Add exercise" className="fixed inset-0 z-50 overflow-y-auto bg-bg animate-fade">
       <div className="mx-auto flex w-full max-w-md flex-col gap-4 px-5 pt-safe pb-[calc(40px+env(safe-area-inset-bottom))]">
         <header className="flex items-center justify-between pt-2">
-          <h1 className="font-display text-[28px] font-bold tracking-[-0.02em]">Add exercise</h1>
+          <h1 className="font-display text-[28px] font-semibold tracking-[-0.02em]">Add exercise</h1>
           <button type="button" onClick={onClose} className="h-11 px-1 text-base font-semibold text-accent-text">
             Cancel
           </button>

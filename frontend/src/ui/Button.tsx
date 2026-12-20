@@ -37,7 +37,7 @@ export function IconButton({
     <button
       type={type}
       className={clsx(
-        "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface text-ink transition active:scale-95",
+        "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink ring-1 ring-inset ring-[var(--divider)] transition active:scale-95",
         className,
       )}
       {...rest}

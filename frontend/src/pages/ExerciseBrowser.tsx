@@ -83,11 +83,11 @@ export function ExerciseBrowser({
         <div className="h-[400px] rounded-panel bg-surface" aria-busy="true" />
       ) : (
         <section aria-label="Results" className="flex flex-col gap-3">
-          <h2 role="status" className="font-display text-lg font-bold">
+          <h2 role="status" className="font-display text-lg font-semibold">
             {results.length} {results.length === 1 ? "exercise" : "exercises"}
           </h2>
           {results.length === 0 ? (
-            <div className="rounded-panel bg-surface px-4 py-8 text-center text-[15px] text-ink-2">
+            <div className="border-y border-divider px-4 py-8 text-center text-[15px] text-ink-2">
               No exercises match. Try another filter.
             </div>
           ) : (

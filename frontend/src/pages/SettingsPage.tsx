@@ -30,7 +30,7 @@ export function SettingsPage() {
           <ChevronLeftIcon size={20} />
           Train
         </Link>
-        <h1 className="font-display text-[34px] font-bold leading-[1.05] tracking-[-0.03em]">Settings</h1>
+        <h1 className="font-display text-[34px] font-semibold leading-[1.05] tracking-[-0.02em]">Settings</h1>
       </header>
 
       <BodySection />
@@ -38,7 +38,7 @@ export function SettingsPage() {
       <BackupSection />
 
       <Section title="Calendar">
-        <div className="flex items-center justify-between gap-3 rounded-panel bg-surface p-4">
+        <div className="flex items-center justify-between gap-3 border-y border-divider py-4">
           <span className="text-base font-medium">Week starts on</span>
           <Segmented
             label="Week starts on"
@@ -57,7 +57,7 @@ export function SettingsPage() {
       </Section>
 
       <Section title="Look">
-        <div className="flex flex-col gap-4 rounded-panel bg-surface p-4">
+        <div className="flex flex-col gap-4 border-y border-divider py-4">
           <div className="flex items-center justify-between gap-3">
             <span className="text-base font-medium">Theme</span>
             <Segmented
@@ -91,10 +91,10 @@ export function SettingsPage() {
                     saveAccent(a.id);
                   }}
                   className={clsx(
-                    "h-12 w-12 rounded-2xl border-[3px] transition",
-                    accent === a.id ? "border-ink" : "border-transparent",
+                    "h-11 w-11 rounded-full border-[3px] outline outline-2 transition",
+                    accent === a.id ? "border-bg outline-ink" : "border-transparent outline-transparent",
                   )}
-                  style={{ background: a.hex }}
+                  style={{ background: `linear-gradient(135deg, ${a.light} 50%, ${a.dark} 50%)` }}
                 />
               ))}
             </div>

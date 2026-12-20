@@ -36,7 +36,7 @@ export function DesignPage() {
           <ChevronLeftIcon size={20} />
           Settings
         </Link>
-        <h1 className="font-display text-[34px] font-bold tracking-[-0.03em]">Components</h1>
+        <h1 className="font-display text-[34px] font-semibold tracking-[-0.02em]">Components</h1>
       </header>
 
       <Section title="Tab icons">
@@ -92,7 +92,7 @@ export function DesignPage() {
             </Chip>
           ))}
         </div>
-        <div className="flex items-center justify-between rounded-panel bg-surface p-4">
+        <div className="flex items-center justify-between border-y border-divider py-4">
           <span className="font-medium">Keep screen on</span>
           <Switch checked={on} onChange={setOn} label="Keep screen on" />
         </div>
@@ -112,7 +112,7 @@ export function DesignPage() {
           className="flex h-14 items-center justify-between rounded-panel bg-surface px-4"
         >
           <span className="font-medium">Weight</span>
-          <span className="font-display text-xl font-bold tabular">{weight} kg</span>
+          <span className="font-display text-xl font-semibold tabular">{weight} kg</span>
         </button>
       </Section>
 

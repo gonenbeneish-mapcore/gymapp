@@ -172,7 +172,7 @@ export function MeasurePage() {
         {editing ? (
           <div className="flex flex-col gap-3">
             <div className="text-center">
-              <div className="font-display text-[44px] font-bold leading-none tabular">
+              <div className="font-display text-[44px] font-semibold leading-none tabular">
                 {r1(editing.value)}
                 <span className="ml-1 text-lg text-ink-3">kg</span>
               </div>
@@ -212,11 +212,11 @@ export function MeasurePage() {
 
 function FirstWeighIn({ onWeighIn }: { onWeighIn: () => void }) {
   return (
-    <div className="flex flex-col items-center gap-3 rounded-panel bg-surface px-6 py-10 text-center animate-rise">
+    <div className="flex flex-col items-center gap-3 border-y border-divider px-6 py-10 text-center animate-rise">
       <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-accent-soft text-accent-text">
         <MeasureIcon size={28} />
       </span>
-      <h2 className="font-display text-xl font-bold">Log your first weigh-in</h2>
+      <h2 className="font-display text-xl font-semibold">Log your first weigh-in</h2>
       <p className="max-w-[280px] text-[15px] text-ink-2">
         Weigh yourself in the morning, after the toilet and before eating. After a few days you'll see your trend
         weight, which smooths out the day-to-day ups and downs.
@@ -237,13 +237,13 @@ function TrendCard({ series, profile, now }: { series: TrendPoint[]; profile: Pr
   const eta = goal != null ? goalEta(last.trend, goal, rate, now) : null;
 
   return (
-    <section aria-label="Weight trend" className="flex flex-col gap-4 rounded-panel bg-surface p-[18px] animate-rise">
+    <section aria-label="Weight trend" className="flex flex-col gap-4 border-y border-divider py-[18px] animate-rise">
       <div className="flex items-start justify-between gap-3">
         <div>
           <div className="text-xs font-bold uppercase tracking-[0.08em] text-ink-3">
             Weight · {whenShort(last.at, now)}
           </div>
-          <div className="mt-1 font-display text-[44px] font-bold leading-none tabular">
+          <div className="mt-1 font-display text-[44px] font-semibold leading-none tabular">
             {r1(last.value)}
             <span className="text-lg text-ink-3"> kg</span>
           </div>
@@ -312,7 +312,7 @@ function WeightChart({
 
   if (!inRange.length) {
     return (
-      <div className="rounded-panel bg-surface px-4 py-8 text-center text-sm text-ink-2">
+      <div className="border-y border-divider px-4 py-8 text-center text-sm text-ink-2">
         No weigh-ins in this period.
       </div>
     );
@@ -356,7 +356,7 @@ function WeightChart({
   const fmt = (t: number) => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
   return (
-    <section aria-label="Weight chart" className="flex flex-col gap-2 rounded-panel bg-surface px-3.5 pb-3 pt-4">
+    <section aria-label="Weight chart" className="flex flex-col gap-2 border-y border-divider pb-3 pt-4">
       <div className="flex flex-wrap gap-x-3.5 gap-y-1 text-xs font-semibold text-ink-2" aria-hidden="true">
         <span className="flex items-center gap-1.5">
           <span className="h-[3px] w-4 rounded bg-[var(--muscle-hit)]" />
@@ -497,7 +497,7 @@ const BMI_BANDS = [
 function BmiCard({ weightKg, heightCm }: { weightKg: number; heightCm?: number }) {
   if (!heightCm) {
     return (
-      <Link to="/settings" className="flex flex-col gap-1 rounded-panel bg-surface p-4">
+      <Link to="/settings" className="flex flex-col gap-1 border-y border-divider py-4">
         <span className="text-[15px] font-bold">BMI and waist-to-height</span>
         <span className="text-[13px] text-accent-text">Add your height in Settings to see them</span>
       </Link>
@@ -506,11 +506,11 @@ function BmiCard({ weightKg, heightCm }: { weightKg: number; heightCm?: number }
   const value = bmi(weightKg, heightCm);
   const pos = Math.max(0, Math.min(100, ((value - 15) / 20) * 100));
   return (
-    <section aria-label="BMI" className="flex flex-col gap-2.5 rounded-panel bg-surface p-4">
+    <section aria-label="BMI" className="flex flex-col gap-2.5 border-y border-divider py-4">
       <div className="flex items-baseline justify-between">
         <h2 className="text-[15px] font-bold">BMI</h2>
         <div>
-          <span className="font-display text-2xl font-bold tabular">{r1(value)}</span>
+          <span className="font-display text-2xl font-semibold tabular">{r1(value)}</span>
           <span className="ml-2 text-[13px] font-bold text-record-text">{bmiCategory(value)}</span>
         </div>
       </div>
@@ -595,9 +595,9 @@ function Tiles({
 
 function Tile({ label, value, unit, sub }: { label: string; value: string; unit?: string; sub: string }) {
   return (
-    <div className="h-full rounded-[18px] bg-surface p-3.5">
+    <div className="h-full border-t border-divider pt-3">
       <div className="text-xs font-bold uppercase tracking-[0.06em] text-ink-3">{label}</div>
-      <div className="mt-1 font-display text-2xl font-bold tabular">
+      <div className="mt-1 font-display text-2xl font-semibold tabular">
         {value}
         {unit ? <span className="text-[13px] text-ink-3"> {unit}</span> : null}
       </div>
@@ -632,7 +632,7 @@ function RecentWeighIns({
               trailing={
                 <span className="flex items-baseline gap-3 tabular">
                   {older ? <span className="text-[13px] text-ink-3">{signed(p.value - older.value)}</span> : null}
-                  <span className="font-display text-base font-bold">{r1(p.value)}</span>
+                  <span className="font-display text-base font-semibold">{r1(p.value)}</span>
                 </span>
               }
               onClick={entry ? () => onPick(entry) : undefined}

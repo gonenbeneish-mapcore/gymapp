@@ -39,7 +39,7 @@ export function Sheet({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="relative flex max-h-[90dvh] w-full max-w-md animate-sheet flex-col rounded-t-[28px] bg-surface pt-2.5 shadow-float"
+        className="relative flex max-h-[90dvh] w-full max-w-md animate-sheet flex-col rounded-t-[22px] bg-sheet pt-2.5 shadow-float"
       >
         <div className="mx-auto mb-3 h-[5px] w-10 shrink-0 rounded-full bg-surface-3" />
         {/* Long content scrolls inside the sheet; the strip of backdrop above it still closes it. */}
