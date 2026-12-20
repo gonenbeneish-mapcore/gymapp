@@ -81,6 +81,7 @@ const sessionSchema = z.object({
       stepKg: z.number().optional(),
       calibrating: z.boolean().optional(),
       foundKg: z.number().optional(),
+        plannedSets: z.number().optional(),
     }),
   ),
 });
@@ -107,6 +108,7 @@ const exerciseSchema = z.object({
       plateLoaded: z.boolean().optional(),
       emptyKgPerSide: z.number().optional(),
       oneHorn: z.boolean().optional(),
+      weights: z.array(z.number()).optional(),
       adjust: z.array(z.string()).optional(),
     })
     .optional(),
@@ -120,7 +122,14 @@ const backupSchema = z.object({
   data: z.object({
     workouts: z.array(workoutSchema),
     sessions: z.array(sessionSchema),
-    exerciseNotes: z.array(z.object({ exerciseId: z.string(), mySetup: z.string().optional(), plateKg: z.number().optional() })),
+    exerciseNotes: z.array(
+      z.object({
+        exerciseId: z.string(),
+        mySetup: z.string().optional(),
+        plateKg: z.number().optional(),
+        weights: z.array(z.number()).optional(),
+      }),
+    ),
     customExercises: z.array(exerciseSchema),
     measurements: z
       .array(z.object({ id: z.string(), kind: z.enum(["weight", "waist"]), value: z.number(), at: z.number() }))

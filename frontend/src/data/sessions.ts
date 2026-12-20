@@ -1,6 +1,7 @@
 import { db, newId } from "./db";
 import type { ExerciseNote, Session } from "./types";
 import { createSessionFromWorkout } from "../domain/session";
+import { optionsFor } from "../domain/machineWeights";
 
 export async function getActiveSession(): Promise<Session | undefined> {
   return db.sessions.filter((s) => s.endedAt == null).first();
@@ -14,12 +15,17 @@ export async function completedSessions(): Promise<Session[]> {
 
 /** Start a workout, or return the one already in progress. */
 export async function startWorkout(workoutId: string): Promise<string> {
-  return db.transaction("rw", db.sessions, db.workouts, async () => {
+  return db.transaction("rw", [db.sessions, db.workouts, db.exercises, db.exerciseNotes], async () => {
     const active = await getActiveSession();
     if (active) return active.id;
     const workout = await db.workouts.get(workoutId);
     if (!workout) throw new Error("Workout not found");
-    const session = createSessionFromWorkout(workout, await completedSessions(), newId(), Date.now());
+    const ids = workout.exercises.map((x) => x.exerciseId);
+    const infos = new Map((await db.exercises.bulkGet(ids)).filter((e) => !!e).map((e) => [e.id, e]));
+    const notes = new Map((await db.exerciseNotes.bulkGet(ids)).filter((n) => !!n).map((n) => [n.exerciseId, n]));
+    const session = createSessionFromWorkout(workout, await completedSessions(), newId(), Date.now(), (id) =>
+      optionsFor(infos.get(id), notes.get(id)),
+    );
     await db.sessions.add(session);
     return session.id;
   });
@@ -52,13 +58,19 @@ async function patchNote(exerciseId: string, patch: Partial<ExerciseNote>): Prom
     const next: ExerciseNote = { ...(await db.exerciseNotes.get(exerciseId)), ...patch, exerciseId };
     if (!next.mySetup) delete next.mySetup;
     if (!next.plateKg) delete next.plateKg;
-    if (next.mySetup || next.plateKg) await db.exerciseNotes.put(next);
+    if (!next.weights?.length) delete next.weights;
+    if (next.mySetup || next.plateKg || next.weights) await db.exerciseNotes.put(next);
     else await db.exerciseNotes.delete(exerciseId);
   });
 }
 
 export async function saveSetup(exerciseId: string, mySetup: string): Promise<void> {
   await patchNote(exerciseId, { mySetup: mySetup.trim() || undefined });
+}
+
+/** The kg on each pin setting of a machine, as read at the gym; `undefined` goes back to the app's list. */
+export async function saveMachineWeights(exerciseId: string, weights: number[] | undefined): Promise<void> {
+  await patchNote(exerciseId, { weights: weights?.length ? weights : undefined, ...(weights?.length ? { plateKg: undefined } : {}) });
 }
 
 /** Plate weight for a machine; `undefined` clears it. */

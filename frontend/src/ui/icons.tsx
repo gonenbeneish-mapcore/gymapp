@@ -162,6 +162,12 @@ export const SlidersIcon = (p: IconProps) => (
     <circle cx="9" cy="17" r="2" />
   </Outline>
 );
+export const InfoIcon = (p: IconProps) => (
+  <Outline {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 11v5M12 8h.01" />
+  </Outline>
+);
 export const SearchIcon = (p: IconProps) => (
   <Outline strokeWidth={2} {...p}>
     <circle cx="11" cy="11" r="7" />

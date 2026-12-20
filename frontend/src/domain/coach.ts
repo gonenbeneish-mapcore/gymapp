@@ -1,5 +1,6 @@
 import type { Exercise, ExerciseNote, SessionExercise, SessionSet } from "../data/types";
 import { nextWeight, type NextWeight, type WeightSteps } from "./progression";
+import { settingAtMost, stackFor, weightOptions } from "./machineWeights";
 import type { Performance } from "./session";
 
 /** The plan's target for an exercise: a rep range and, optionally, how many reps to leave in the tank. */
@@ -87,7 +88,10 @@ export function advise(
   const since = stalledSince(real);
   if (since !== undefined && !bodyweight) {
     const step = steps.stepKg ?? steps.plateKg ?? 2.5;
-    let lighterKg = roundDown(lastKg * 0.9, step);
+    const options = weightOptions(steps.weights, steps.addOnKg);
+    let lighterKg = options
+      ? (settingAtMost(lastKg * 0.9, options) ?? settingAtMost(lastKg - 0.01, options) ?? 0)
+      : roundDown(lastKg * 0.9, step);
     if (lighterKg >= lastKg) lighterKg = lastKg - step;
     if (lighterKg > 0) return { kind: "stalled", kg: lastKg, lighterKg: Math.round(lighterKg * 100) / 100, since };
   }
@@ -125,6 +129,7 @@ export function stepsFor(info: Exercise, note: ExerciseNote | undefined, stepKg:
     stackKg: info.machine?.stackKg,
     plateLoaded: info.machine?.plateLoaded,
     oneHorn: info.machine?.oneHorn,
+    weights: stackFor(info, note),
     stepKg,
   };
 }

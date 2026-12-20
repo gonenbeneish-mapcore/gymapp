@@ -6,7 +6,9 @@ import {
   adjustRest,
   compareWith,
   createSessionFromWorkout,
+  editSet,
   findRecords,
+  snapExercise,
   loggedEffort,
   setEffort,
   withEntryKeys,
@@ -196,6 +198,35 @@ describe("planning", () => {
   });
 });
 
+describe("fixing weights", () => {
+  const three: Workout = {
+    ...plan("w", "W", 0),
+    exercises: [{ exerciseId: "triceps-extension-machine", sets: [{ kg: 10, reps: 10 }, { kg: 10, reps: 10 }, { kg: 10, reps: 10 }] }],
+  };
+
+  it("carries a new weight to the later sets that still had the old one", () => {
+    const s0 = createSessionFromWorkout(three, [], "s", 0);
+    const ticked = toggleSet(s0, 0, 0, 0);
+    const s = editSet(ticked, 0, 1, { kg: 9 });
+    expect(s.exercises[0].sets.map((x) => x.kg)).toEqual([10, 9, 9]);
+    // A set given its own weight keeps it, and reps don't spread.
+    const own = editSet({ ...s0, exercises: [{ ...s0.exercises[0], sets: [s0.exercises[0].sets[0], s0.exercises[0].sets[1], { ...s0.exercises[0].sets[2], kg: 14 }] }] }, 0, 0, { kg: 9 });
+    expect(own.exercises[0].sets.map((x) => x.kg)).toEqual([9, 9, 14]);
+    expect(editSet(s0, 0, 0, { reps: 8 }).exercises[0].sets.map((x) => x.reps)).toEqual([8, 10, 10]);
+  });
+
+  it("puts planned weights on the machine's real settings when a workout starts", () => {
+    const s = createSessionFromWorkout(three, [], "s", 0, (id) => (id === "triceps-extension-machine" ? [5, 9, 14, 18] : undefined));
+    expect(s.exercises[0].sets.map((x) => x.kg)).toEqual([9, 9, 9]);
+  });
+
+  it("snaps the open sets of an exercise once the machine's weights are set", () => {
+    const s0 = toggleSet(createSessionFromWorkout(three, [], "s", 0), 0, 0, 0);
+    expect(snapExercise(s0, 0, [5, 9, 14]).exercises[0].sets.map((x) => x.kg)).toEqual([10, 9, 9]);
+    expect(snapExercise(s0, 0, undefined)).toBe(s0);
+  });
+});
+
 describe("applyWeight", () => {
   it("changes only work sets that aren't done yet", () => {
     const s0 = createSessionFromWorkout(plan("w1", "Push", 0), [], "s1", 0);
@@ -242,6 +273,7 @@ describe("programs and effort", () => {
       targetRir: { min: 1, max: 2 },
       stepKg: 5,
       calibrating: true,
+      plannedSets: 2,
       sets: [{ kg: 20, reps: 8, type: "warmup", done: false, targetReps: 8, targetRepsMax: 12 }],
     });
     // A weight-finding run is not a starting point for the next workout...

@@ -44,6 +44,8 @@ export type MachineSpec = {
   emptyKgPerSide?: number;
   /** Plates all go on one horn (e.g. a calf raise), not on two separate arms. */
   oneHorn?: boolean;
+  /** The kg printed next to each pin hole on the stack, lightest first (e.g. 5, 9, 14, 18 on a pound stack). */
+  weights?: number[];
   /** What can be adjusted before a set; [] = nothing to adjust. */
   adjust?: string[];
 };
@@ -75,6 +77,8 @@ export type ExerciseNote = {
   mySetup?: string;
   /** Weight of one plate on this machine's stack, as measured at the gym. */
   plateKg?: number;
+  /** The kg on each pin setting of this machine, as read at the gym; replaces the catalog's list. */
+  weights?: number[];
 };
 
 export type SetType = "normal" | "warmup" | "drop" | "failure";
@@ -140,6 +144,8 @@ export type SessionExercise = {
   calibrating?: boolean;
   /** The working weight that was found (and saved to the plan). */
   foundKg?: number;
+  /** While finding the weight: how many work sets to do once it's found. */
+  plannedSets?: number;
 };
 
 /** A workout being done or already done. `endedAt` unset = in progress. */

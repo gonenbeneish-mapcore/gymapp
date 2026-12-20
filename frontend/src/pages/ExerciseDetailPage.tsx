@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { NumberPadSheet } from "../ui/NumberPad";
-import { savePlateKg } from "../data/sessions";
 import { Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { GroupedList, ListRow } from "../ui/list";
 import { ChevronLeftIcon, PlayIcon } from "../ui/icons";
 import { ExerciseThumb } from "../ui/ExerciseThumb";
 import { MuscleMap } from "../ui/MuscleMap";
 import { useCompletedSessions, useExercise, useExerciseMap, useExerciseNote } from "../data/hooks";
-import type { Exercise, MachineSpec } from "../data/types";
+import type { Exercise } from "../data/types";
+import { HowTo, MachineInfo, Mistakes } from "./ExerciseGuide";
 import { EQUIPMENT_LABEL, MUSCLE_LABEL } from "../domain/labels";
 import { exerciseMeta } from "../domain/exerciseSearch";
 import { exerciseHistory, type SetRef } from "../domain/exerciseStats";
@@ -77,7 +76,7 @@ function Detail({ exercise: e }: { exercise: Exercise }) {
           ) : null}
         </section>
 
-        {e.equipment === "machine" ? <MachineInfo exerciseId={e.id} spec={e.machine ?? {}} plateKg={note?.plateKg} /> : null}
+        {e.equipment === "machine" || e.equipment === "cable" ? <MachineInfo exercise={e} note={note ?? undefined} /> : null}
 
         {history ? <YourHistory times={history.times} last={history.last} best={history.best} /> : null}
 
@@ -102,34 +101,9 @@ function Detail({ exercise: e }: { exercise: Exercise }) {
           </a>
         ) : null}
 
-        <section aria-labelledby="howto" className="flex flex-col gap-3">
-          <h2 id="howto" className="text-[15px] font-bold">
-            How to do it
-          </h2>
-          <ol className="flex flex-col gap-2.5">
-            {e.steps.map((s, i) => (
-              <li key={i} className="flex gap-3 text-[15px] leading-snug text-ink-2">
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-surface text-[13px] font-bold text-accent-text">
-                  {i + 1}
-                </span>
-                <span className="pt-0.5">{s}</span>
-              </li>
-            ))}
-          </ol>
-        </section>
+        <HowTo steps={e.steps} />
 
-        {e.mistakes.length ? (
-          <section aria-labelledby="mistakes" className="flex flex-col gap-2 rounded-panel bg-record-soft p-4">
-            <h2 id="mistakes" className="text-[15px] font-bold text-record-text">
-              Common mistakes
-            </h2>
-            <ul className="flex list-disc flex-col gap-1.5 pl-[18px] text-[14px] leading-snug text-ink-2">
-              {e.mistakes.map((m, i) => (
-                <li key={i}>{m}</li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
+        <Mistakes items={e.mistakes} />
 
         {alternatives.length ? (
           <section aria-labelledby="alts" className="flex flex-col gap-3">
@@ -193,70 +167,6 @@ function MuscleLegend() {
         Also works
       </span>
     </div>
-  );
-}
-
-function MachineInfo({ exerciseId, spec, plateKg }: { exerciseId: string; spec: MachineSpec; plateKg?: number }) {
-  const [editing, setEditing] = useState(false);
-  const rows: [string, string][] = [];
-  if (spec.plateLoaded)
-    rows.push(["Loading", spec.oneHorn ? "Weight plates on one horn; log the plates you add" : "Weight plates on each arm; log the plates you add"]);
-  if (spec.emptyKgPerSide)
-    rows.push([
-      "Empty machine",
-      spec.oneHorn ? `About ${kg(spec.emptyKgPerSide)} kg before plates` : `About ${kg(spec.emptyKgPerSide)} kg per arm before plates`,
-    ]);
-  if (spec.stackKg) rows.push(["Weight stack", `Up to ${kg(spec.stackKg)} kg`]);
-  if (spec.addOnKg) rows.push(["Add-on weight", `+${kg(spec.addOnKg)} kg with the lever`]);
-  if (spec.adjust) rows.push(["Adjust", spec.adjust.length ? spec.adjust.join(" · ") : "Nothing to adjust, just sit and go"]);
-  const plate = plateKg ?? spec.plateKg;
-  const fromSpec = rows.length > 0;
-  return (
-    <section aria-labelledby="machine" className="flex flex-col gap-2.5 rounded-panel bg-surface p-4">
-      <h2 id="machine" className="text-[15px] font-bold">
-        The machine
-      </h2>
-      {rows.map(([label, value]) => (
-        <div key={label} className="flex items-baseline gap-3 text-[15px]">
-          <span className="w-[104px] shrink-0 text-[13px] font-semibold text-ink-3">{label}</span>
-          <span className="text-ink">{value}</span>
-        </div>
-      ))}
-      <button type="button" onClick={() => setEditing(true)} className="flex items-baseline gap-3 text-left text-[15px]">
-        <span className="w-[104px] shrink-0 text-[13px] font-semibold text-ink-3">
-          {spec.plateLoaded ? "Smallest plate" : "Plate weight"}
-        </span>
-        {plate ? (
-          <span className="text-ink">
-            {kg(plate)} kg {spec.plateLoaded ? "" : "a plate "}
-            <span className="text-[13px] font-semibold text-accent-text">· change</span>
-          </span>
-        ) : (
-          <span className="font-semibold text-accent-text">
-            {spec.plateLoaded ? "Add it (2.5 kg is assumed until then)" : "Add it (check one plate at the gym)"}
-          </span>
-        )}
-      </button>
-      <p className="text-xs text-ink-3">
-        {plate ? "Used to suggest the next weight this machine can really make. " : "With it, the app suggests weights this machine can really make. "}
-        {fromSpec ? "The other details are from the maker's specs for the current model; older machines can differ." : ""}
-      </p>
-      {editing ? (
-        <NumberPadSheet
-          open
-          title={spec.plateLoaded ? "Smallest plate you use" : "Weight of one plate"}
-          unit="kg"
-          initial={plate ? kg(plate) : ""}
-          options={{ decimals: 2, maxInt: 2, step: 0.5 }}
-          onClose={() => setEditing(false)}
-          onDone={(v) => {
-            setEditing(false);
-            const n = Number.parseFloat(v);
-            void savePlateKg(exerciseId, Number.isFinite(n) && n > 0 && n <= 25 ? n : undefined);
-          }}
-        />
-      ) : null}
-    </section>
   );
 }
 

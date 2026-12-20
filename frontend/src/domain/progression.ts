@@ -1,4 +1,5 @@
 import type { Equipment } from "../data/types";
+import { settingAbove, weightOptions } from "./machineWeights";
 
 /** Fallback jump when we know nothing about the equipment's steps. */
 export const DEFAULT_STEP_KG = 2.5;
@@ -16,6 +17,8 @@ export type WeightSteps = {
   plateLoaded?: boolean;
   /** Plate-loaded with a single horn, so the smallest jump is one plate. */
   oneHorn?: boolean;
+  /** The kg on each pin setting, when known; the next weight is always one of these (or one plus the add-on). */
+  weights?: number[];
 };
 
 /**
@@ -39,6 +42,12 @@ export function nextWeight(lastKg: number, s: WeightSteps): NextWeight {
     return { kg: round(lastKg + jump), how: "plate" };
   }
   const addOn = s.addOnKg ?? 0;
+  if (s.weights?.length) {
+    const options = weightOptions(s.weights, addOn) ?? [];
+    const next = settingAbove(lastKg, options);
+    if (next === undefined) return { how: "top" };
+    return { kg: next, how: s.weights.some((w) => Math.abs(w - next) < EPS) ? "plate" : "add-on" };
+  }
   const maxKg = s.stackKg !== undefined ? s.stackKg + addOn : Infinity;
 
   if (s.plateKg && s.plateKg > 0) {
