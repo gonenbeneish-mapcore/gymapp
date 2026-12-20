@@ -604,7 +604,7 @@ function ActiveSession({
             <button
               type="button"
               onClick={() => setConfirmDiscard(true)}
-              className="h-11 text-sm font-semibold text-record-text"
+              className="h-11 text-sm font-semibold text-danger"
             >
               Discard workout
             </button>

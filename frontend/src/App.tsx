@@ -6,6 +6,7 @@ import { ExerciseDetailPage } from "./pages/ExerciseDetailPage";
 import { WorkoutEditorPage } from "./pages/WorkoutEditorPage";
 import { MeasurePage } from "./pages/MeasurePage";
 import { HistoryPage } from "./pages/HistoryPage";
+import { HistoryWorkoutPage } from "./pages/HistoryWorkoutPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { DesignPage } from "./pages/DesignPage";
 import { SessionPage } from "./pages/SessionPage";
@@ -29,6 +30,7 @@ export default function App() {
         <Route path="/measure" element={<MeasurePage />} />
         <Route path="/history" element={<HistoryPage />} />
       </Route>
+      <Route path="/history/:id" element={<HistoryWorkoutPage />} />
       <Route path="/exercises/:id" element={<ExerciseDetailPage />} />
       <Route path="/workouts/:id" element={<WorkoutEditorPage />} />
       <Route path="/session" element={<SessionPage />} />

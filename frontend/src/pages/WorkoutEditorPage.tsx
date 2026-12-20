@@ -282,7 +282,7 @@ function Editor({ workout: w }: { workout: Workout }) {
       <button
         type="button"
         onClick={() => setConfirmDelete(true)}
-        className="mt-4 h-11 self-center px-3 text-sm font-semibold text-record-text"
+        className="mt-4 h-11 self-center px-3 text-sm font-semibold text-danger"
       >
         Delete workout
       </button>
