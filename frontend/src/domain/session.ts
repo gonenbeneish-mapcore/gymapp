@@ -10,6 +10,36 @@ export function workingSets(ex: SessionExercise): SessionSet[] {
   return ex.sets.filter((s) => s.done && s.type !== "warmup");
 }
 
+/**
+ * The exercises of a workout, each once. One that was swapped out and back in has two
+ * rows, which count as a single performance with all their sets.
+ */
+export function mergedExercises(s: Session): SessionExercise[] {
+  const out = new Map<string, SessionExercise>();
+  for (const ex of s.exercises) {
+    const seen = out.get(ex.exerciseId);
+    if (!seen) {
+      out.set(ex.exerciseId, ex);
+      continue;
+    }
+    const merged: SessionExercise = { ...seen, ...ex, key: seen.key, sets: [...seen.sets, ...ex.sets] };
+    // Still finding the weight only if neither row got past it.
+    if (!seen.calibrating || !ex.calibrating) delete merged.calibrating;
+    out.set(ex.exerciseId, merged);
+  }
+  return [...out.values()];
+}
+
+/**
+ * How an exercise was done in one workout. If one row was still finding the weight and
+ * another has real sets, only the real ones count: the light tries aren't a starting point.
+ */
+function performedIn(s: Session, exerciseId: string): SessionExercise | undefined {
+  const rows = s.exercises.filter((e) => e.exerciseId === exerciseId && workingSets(e).length > 0);
+  const real = rows.filter((e) => !e.calibrating);
+  return mergedExercises({ ...s, exercises: real.length ? real : rows })[0];
+}
+
 export type Performance = { ex: SessionExercise; at: number };
 
 /**
@@ -18,8 +48,8 @@ export type Performance = { ex: SessionExercise; at: number };
  */
 export function lastPerformed(exerciseId: string, completedNewestFirst: Session[]): Performance | undefined {
   for (const s of completedNewestFirst) {
-    const ex = s.exercises.find((e) => e.exerciseId === exerciseId && !e.calibrating && workingSets(e).length > 0);
-    if (ex) return { ex, at: s.startedAt };
+    const ex = performedIn(s, exerciseId);
+    if (ex && !ex.calibrating) return { ex, at: s.startedAt };
   }
   return undefined;
 }
@@ -57,11 +87,10 @@ export function startingSets(
 
 /** Every time this exercise was done (weight-finding runs included), newest first. */
 export function performances(exerciseId: string, completedNewestFirst: Session[]): Performance[] {
-  return completedNewestFirst.flatMap((s) =>
-    s.exercises
-      .filter((e) => e.exerciseId === exerciseId && e.sets.some((x) => x.done))
-      .map((ex) => ({ ex, at: s.startedAt })),
-  );
+  return completedNewestFirst.flatMap((s) => {
+    const ex = performedIn(s, exerciseId);
+    return ex ? [{ ex, at: s.startedAt }] : [];
+  });
 }
 
 /**
@@ -181,6 +210,10 @@ export function toggleSet(s: Session, exIndex: number, setIndex: number, now: nu
   if (!ex || !set) return s;
   const done = !set.done;
   let next = mapSet(s, exIndex, setIndex, (x) => ({ ...x, done, doneAt: done ? now : undefined }));
+  // After another set, "how many reps were left?" is worth asking again.
+  if (ex.effortSkipped) {
+    next = { ...next, exercises: next.exercises.map((x, i) => (i === exIndex ? { ...x, effortSkipped: undefined } : x)) };
+  }
   if (done) {
     const following = ex.sets[setIndex + 1];
     if (following?.type === "drop") {
@@ -249,6 +282,11 @@ export function setEffort(s: Session, exIndex: number, rir: number): Session {
       return { ...ex, sets: ex.sets.map((x, j) => (j === last ? { ...x, rir } : x)) };
     }),
   };
+}
+
+/** Don't ask how many reps were left on this exercise. */
+export function skipEffort(s: Session, exIndex: number): Session {
+  return { ...s, exercises: s.exercises.map((ex, i) => (i === exIndex ? { ...ex, effortSkipped: true } : ex)) };
 }
 
 /** The effort logged on the exercise's last done work set, if any. */
@@ -474,7 +512,7 @@ export type RecordResult = {
  */
 export function findRecords(s: Session, earlier: Session[]): RecordResult[] {
   const out: RecordResult[] = [];
-  for (const ex of s.exercises) {
+  for (const ex of mergedExercises(s)) {
     const best = bestSet(workingSets(ex));
     if (!best) continue;
     const history = earlier.flatMap((e) =>
@@ -495,10 +533,11 @@ export type Comparison = { exerciseId: string; kg: number; reps: number; trend: 
 
 /** Best set per exercise vs the same exercise in `previous` (e.g. last time this workout was done). */
 export function compareWith(s: Session, previous: Session | undefined): Comparison[] {
-  return s.exercises.flatMap((ex) => {
+  const before = previous ? mergedExercises(previous) : [];
+  return mergedExercises(s).flatMap((ex) => {
     const best = bestSet(workingSets(ex));
     if (!best) return [];
-    const prevEx = previous?.exercises.find((x) => x.exerciseId === ex.exerciseId);
+    const prevEx = before.find((x) => x.exerciseId === ex.exerciseId);
     const prev = prevEx ? bestSet(workingSets(prevEx)) : undefined;
     let trend: Comparison["trend"] = "new";
     if (prev) {

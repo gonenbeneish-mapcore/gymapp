@@ -152,6 +152,8 @@ export type SessionExercise = {
   calibrating?: boolean;
   /** The working weight that was found (and saved to the plan). */
   foundKg?: number;
+  /** The user chose not to say how many reps were left. */
+  effortSkipped?: boolean;
   /** While finding the weight: how many work sets to do once it's found. */
   plannedSets?: number;
 };

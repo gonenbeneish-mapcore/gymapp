@@ -8,6 +8,7 @@ export function BackupReminder() {
   const lastAt = useLastBackupAt();
   const completed = useCompletedSessions();
   const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
 
   if (lastAt === undefined || completed === undefined) return null;
   if (!backupIsDue(lastAt ?? undefined, completed.length)) return null;
@@ -20,8 +21,8 @@ export function BackupReminder() {
       <DownloadIcon size={20} className="shrink-0 text-record-text" />
       <div className="min-w-0 flex-1">
         <div className="text-[15px] font-semibold">Back up your workouts</div>
-        <div className="text-[13px] text-ink-2">
-          {lastAt === null ? "They're only on this phone so far." : `Last backup ${backupAge(lastAt)}.`}
+        <div role={problem ? "alert" : undefined} className="text-[13px] text-ink-2">
+          {problem ?? (lastAt === null ? "They're only on this phone so far." : `Last backup ${backupAge(lastAt)}.`)}
         </div>
       </div>
       <button
@@ -29,8 +30,11 @@ export function BackupReminder() {
         disabled={busy}
         onClick={async () => {
           setBusy(true);
+          setProblem(null);
           try {
-            await backUpNow();
+            if ((await backUpNow()) === "unsure") setProblem("Sharing didn't work. Check your downloads for the file, or try again.");
+          } catch {
+            setProblem("Couldn't create the backup. Please try again.");
           } finally {
             setBusy(false);
           }

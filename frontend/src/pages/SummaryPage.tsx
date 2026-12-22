@@ -5,7 +5,7 @@ import { useCompletedSessions, useExerciseMap, useNotesMap, useSession } from ".
 import { advise, stepsFor, targetOf } from "../domain/coach";
 import { adviceText, type AdviceText } from "../domain/coachText";
 import { saveFeedback } from "../data/sessions";
-import { compareWith, doneSetCount, findRecords, performances, volume } from "../domain/session";
+import { compareWith, doneSetCount, findRecords, mergedExercises, performances, volume } from "../domain/session";
 import { FEEL_LABELS } from "../domain/labels";
 import { clock, thousands, setText, toUnit, weight, weightUnit } from "../domain/format";
 import { Button } from "../ui/Button";
@@ -28,7 +28,7 @@ export function SummaryPage() {
     // What to do on each exercise next time, counting this workout as the latest.
     const nextTime: { exerciseId: string; text: AdviceText }[] = [];
     if (exercises && notesMap) {
-      for (const ex of session.exercises) {
+      for (const ex of mergedExercises(session)) {
         const info = exercises.get(ex.exerciseId);
         const target = targetOf(ex);
         if (!info || !target || !ex.sets.some((x) => x.done)) continue;

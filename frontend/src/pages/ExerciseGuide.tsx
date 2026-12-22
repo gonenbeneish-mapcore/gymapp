@@ -3,7 +3,7 @@ import type { Exercise, ExerciseNote } from "../data/types";
 import { saveMachineWeights, savePlateKg } from "../data/sessions";
 import { MUSCLE_LABEL } from "../domain/labels";
 import { fromUnit, padStep, toUnit, typedWeight, weight, weightUnit, weightValue } from "../domain/format";
-import { evenStack, parseWeights, poundStack, stackFor, stackLabel } from "../domain/machineWeights";
+import { evenStack, parseWeights, poundStack, stackFor, stackLabel, typedStack } from "../domain/machineWeights";
 import { NumberPadSheet } from "../ui/NumberPad";
 import { Sheet } from "../ui/Sheet";
 import { Button } from "../ui/Button";
@@ -213,8 +213,6 @@ function WeightsForm({ exercise: e, note, onSaved }: { exercise: Exercise; note?
   const current = stackFor(e, note);
   const [text, setText] = useState(current ? current.map(weightValue).join(", ") : "");
   const parsed = parseWeights(text);
-  // Numbers that read the same as a setting we know keep its exact weight.
-  const known = [...(current ?? []), ...(e.machine?.weights ?? [])];
   const unit = weightUnit();
   const topKg = e.machine?.stackKg ?? (parsed.length ? fromUnit(parsed[parsed.length - 1]) : 100);
   // In kg, a pound stack is labelled in rounded kg (5, 9, 14 …); in lb it's the plates themselves.
@@ -260,7 +258,7 @@ function WeightsForm({ exercise: e, note, onSaved }: { exercise: Exercise; note?
         {parsed.length ? `${parsed.length} settings, ${parsed[0]} to ${parsed[parsed.length - 1]} ${unit}.` : "No weights yet."}
         {e.machine?.addOnKg ? ` The +${weight(e.machine.addOnKg)} add-on lever is counted on top.` : ""}
       </p>
-      <Button size="lg" block disabled={parsed.length < 2} onClick={() => void save(parsed.map((n) => typedWeight(n, known)))}>
+      <Button size="lg" block disabled={parsed.length < 2} onClick={() => void save(typedStack(parsed, e, note))}>
         Save
       </Button>
       {note?.weights ? (

@@ -24,6 +24,7 @@ import {
   loggedEffort,
   performances,
   setEffort,
+  skipEffort,
   editSet,
   snapExercise,
   isExerciseComplete,
@@ -138,7 +139,7 @@ function ActiveSession({
     : null;
   const askCalibration = !!ex?.calibrating && ex.foundKg == null && awaitingCalibrationAnswer(ex.sets);
   const askEffort =
-    !!ex && !ex.calibrating && !!ex.targetRir && isExerciseComplete(ex) && loggedEffort(ex) === undefined &&
+    !!ex && !ex.calibrating && !!ex.targetRir && !ex.effortSkipped && isExerciseComplete(ex) && loggedEffort(ex) === undefined &&
     ex.sets.some((x) => x.type !== "warmup");
   const firstOpen = ex ? ex.sets.findIndex((s) => !s.done) : -1;
   const completeCount = session.exercises.filter(isExerciseComplete).length;
@@ -232,7 +233,7 @@ function ActiveSession({
 
   function onEffort(rir: number | undefined) {
     void update((s) => {
-      const next = rir === undefined ? s : setEffort(s, cur, rir);
+      const next = rir === undefined ? skipEffort(s, cur) : setEffort(s, cur, rir);
       const n = nextOpenExercise(next, cur);
       return n === -1 ? next : { ...next, currentIndex: n };
     });
