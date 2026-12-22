@@ -32,6 +32,7 @@ export function BackupSection() {
       const r = await backUpNow();
       if (r === "shared") setMessage("Backup saved.");
       else if (r === "downloaded") setMessage("Backup file downloaded.");
+      else if (r === "unsure") setMessage("Sharing didn't work, so the file was sent to your downloads. Check that it's there.");
     } catch {
       setMessage("Couldn't create the backup. Please try again.");
     } finally {
@@ -41,9 +42,14 @@ export function BackupSection() {
 
   async function onFile(file: File | undefined) {
     if (!file) return;
-    const result = parseBackup(await file.text());
-    setPending(result.ok ? { backup: result.backup, summary: summarize(result.backup) } : { error: result.error });
-    if (fileRef.current) fileRef.current.value = "";
+    try {
+      const result = parseBackup(await file.text());
+      setPending(result.ok ? { backup: result.backup, summary: summarize(result.backup) } : { error: result.error });
+    } catch {
+      setPending({ error: "The file couldn't be read. If it's in iCloud or Google Drive, download it to the phone first." });
+    } finally {
+      if (fileRef.current) fileRef.current.value = "";
+    }
   }
 
   async function onRestore(b: Backup) {

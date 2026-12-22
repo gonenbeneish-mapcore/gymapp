@@ -67,7 +67,8 @@ export function PlannerPage() {
   async function saveFile() {
     try {
       const r = await saveTextFile("gym-plan-prompt.md", prompt(), "text/markdown");
-      if (r !== "cancelled") setMessage(r === "shared" ? "Saved." : "File downloaded.");
+      if (r === "unsure") setMessage("Sharing didn't work, so the file was sent to your downloads. Check that it's there.");
+      else if (r !== "cancelled") setMessage(r === "shared" ? "Saved." : "File downloaded.");
     } catch {
       setMessage("Couldn't save the file. Please try again.");
     }
@@ -205,10 +206,15 @@ export function PlannerPage() {
             const input = e.target;
             const file = input.files?.[0];
             if (!file) return;
-            const text = await file.text();
-            input.value = "";
-            setAnswer(text);
-            review(text);
+            try {
+              const text = await file.text();
+              setAnswer(text);
+              review(text);
+            } catch {
+              setError("The file couldn't be read. If it's in iCloud or Google Drive, download it to the phone first.");
+            } finally {
+              input.value = "";
+            }
           }}
         />
       </Section>

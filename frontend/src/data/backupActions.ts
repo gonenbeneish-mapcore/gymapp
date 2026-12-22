@@ -1,11 +1,11 @@
 import { backupFileName, createBackup, setLastBackupAt } from "./backup";
 import { saveTextFile, type SaveResult } from "../lib/saveFile";
 
-/** Create a backup file and hand it to the user. Records the time unless they cancelled. */
+/** Create a backup file and hand it to the user. Records the time only when it was really saved. */
 export async function backUpNow(): Promise<SaveResult> {
   const backup = await createBackup();
   const result = await saveTextFile(backupFileName(backup.exportedAt), JSON.stringify(backup));
-  if (result !== "cancelled") await setLastBackupAt(backup.exportedAt);
+  if (result === "shared" || result === "downloaded") await setLastBackupAt(backup.exportedAt);
   return result;
 }
 

@@ -12,6 +12,7 @@ import { DateField } from "../ui/DateField";
 import { fromUnit, toUnit, weightUnit } from "../domain/format";
 import { fromDateInput, toDateInput } from "../domain/dates";
 import { useMeasurements, useProfile } from "../data/hooks";
+import { useDay } from "../lib/useDay";
 import { addMeasurement, deleteMeasurement, updateMeasurement } from "../data/measure";
 import type { MeasureKind, Measurement, Profile } from "../data/types";
 import {
@@ -67,8 +68,8 @@ export function MeasurePage() {
   const [error, setError] = useState<string | null>(null);
   // null until the user taps a range; until then the range fits the data.
   const [pickedRange, setPickedRange] = useState<Range | null>(null);
-  // Captured once per visit so the numbers don't shift while the page is open.
-  const [now] = useState(() => Date.now());
+  // Changes only with the day, so the numbers don't shift while the page is open.
+  const now = useDay();
 
   const series = useMemo(() => (weights ? trendSeries(weights) : undefined), [weights]);
   const range: Range =

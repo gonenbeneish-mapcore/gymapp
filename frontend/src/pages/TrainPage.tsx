@@ -18,6 +18,7 @@ import { getWeekStart } from "../lib/weekStart";
 import { MUSCLE_LABEL } from "../domain/labels";
 import { clock, shortDate, totalWeight } from "../domain/format";
 import { exerciseSummary } from "../domain/workout";
+import { useDay } from "../lib/useDay";
 import { useNow } from "../lib/useNow";
 import { BackupReminder } from "./BackupReminder";
 
@@ -62,7 +63,7 @@ export function TrainPage() {
   const [infoOpen, setInfoOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [adding, setAdding] = useState(false);
-  const [now] = useState(() => Date.now());
+  const now = useDay();
 
   const program = (workouts ?? []).filter((w) => w.programId === BEGINNER_3DAY.id);
   const others = (workouts ?? []).filter((w) => w.programId !== BEGINNER_3DAY.id);
@@ -73,7 +74,7 @@ export function TrainPage() {
     [workouts, completed],
   );
 
-  const today = new Date();
+  const today = new Date(now);
   const days = weekDays(today, getWeekStart());
   const thisWeek = (completed ?? []).filter((s) => s.startedAt >= days[0].getTime());
 

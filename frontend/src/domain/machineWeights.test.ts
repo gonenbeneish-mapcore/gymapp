@@ -1,6 +1,20 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { fromUnit, setWeightUnit, weightValue } from "./format";
 import type { Exercise } from "../data/types";
-import { evenStack, optionsFor, parseWeights, poundStack, snapKg, stackFor, stackLabel, weightOptions } from "./machineWeights";
+import { evenStack, optionsFor, parseWeights, poundStack, snapKg, stackFor, stackLabel, typedStack, weightOptions } from "./machineWeights";
+
+describe("typing a machine's weights in pounds", () => {
+  afterEach(() => setWeightUnit("kg"));
+  it("keeps the exact kg of the settings that stay the same", () => {
+    setWeightUnit("lb");
+    const labels = [5, 9, 14, 18, 23];
+    const machine = { id: "m", equipment: "machine", machine: { weights: labels } } as unknown as Exercise;
+    const typed = labels.map((kg) => Number(weightValue(kg)));
+    expect(typed).toEqual([10, 20, 30, 40, 50]);
+    expect(typedStack(typed, machine)).toEqual(labels);
+    expect(typedStack([10, 20, 35], machine)).toEqual([5, 9, fromUnit(35)]);
+  });
+});
 
 describe("machine weights", () => {
   it("labels a 10 lb stack in kg the way Precor prints it", () => {

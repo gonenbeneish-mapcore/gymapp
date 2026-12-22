@@ -5,7 +5,7 @@ import { useCompletedSessions, useExerciseMap, useSession } from "../data/hooks"
 import { discardSession } from "../data/sessions";
 import type { Exercise, SessionExercise, SessionSet } from "../data/types";
 import { duration } from "../domain/history";
-import { doneSetCount, findRecords, volume } from "../domain/session";
+import { doneSetCount, findRecords, volume, workingSets } from "../domain/session";
 import { FEEL_LABELS, SET_TYPE_LABEL, SET_TYPE_MARK } from "../domain/labels";
 import { minutes, setText, thousands, toUnit, weight, weightUnit } from "../domain/format";
 import { Button } from "../ui/Button";
@@ -43,6 +43,15 @@ export function HistoryWorkoutPage() {
   const logged = session.exercises.filter((x) => x.sets.some((s) => s.done));
   const skipped = session.exercises.filter((x) => !x.sets.some((s) => s.done));
   const recordFor = new Map(records.map((r) => [r.exerciseId, r]));
+  // An exercise can have two rows (swapped out and back in): the record goes on the one that set it.
+  const recordRow = new Map(
+    records.map((r) => [
+      r.exerciseId,
+      session.exercises.find(
+        (x) => x.exerciseId === r.exerciseId && workingSets(x).some((s) => s.kg === r.kg && s.reps === r.reps),
+      )?.key,
+    ]),
+  );
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 px-5 pb-[calc(40px+env(safe-area-inset-bottom))] pt-safe">
@@ -98,7 +107,7 @@ export function HistoryWorkoutPage() {
                 key={x.key}
                 entry={x}
                 info={exercises.get(x.exerciseId)}
-                record={recordFor.get(x.exerciseId)?.kind}
+                record={recordRow.get(x.exerciseId) === x.key ? recordFor.get(x.exerciseId)?.kind : undefined}
               />
             ))}
           </div>

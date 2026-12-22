@@ -1,5 +1,5 @@
 import type { Exercise, ExerciseNote } from "../data/types";
-import { KG_PER_LB, weightUnit, weightValue } from "./format";
+import { KG_PER_LB, typedWeight, weightUnit, weightValue } from "./format";
 
 const EPS = 0.01;
 
@@ -67,6 +67,15 @@ export function settingAtMost(kg: number, options: number[]): number | undefined
 /** The lightest setting above `kg`, if any. */
 export function settingAbove(kg: number, options: number[]): number | undefined {
   return options.find((o) => o > kg + EPS);
+}
+
+/**
+ * Typed settings in kg. A number that reads the same as a setting already known for the
+ * machine keeps its exact weight: 20 lb stays the 9 kg printed on the stack.
+ */
+export function typedStack(values: number[], e: Exercise, note?: ExerciseNote): number[] {
+  const known = [...(stackFor(e, note) ?? []), ...(e.machine?.weights ?? [])];
+  return values.map((v) => typedWeight(v, known));
 }
 
 /** "5, 9, 14 … 68, 73, 77 kg": a stack list short enough for one line. */

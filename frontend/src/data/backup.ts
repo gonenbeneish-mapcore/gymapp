@@ -90,7 +90,8 @@ const sessionSchema = z.object({
       stepKg: z.number().optional(),
       calibrating: z.boolean().optional(),
       foundKg: z.number().optional(),
-        plannedSets: z.number().optional(),
+      effortSkipped: z.boolean().optional(),
+      plannedSets: z.number().optional(),
     }),
   ),
 });

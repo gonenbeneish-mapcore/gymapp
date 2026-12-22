@@ -15,7 +15,9 @@ import {
   compareWith,
   createSessionFromWorkout,
   lastPerformance,
+  performances,
   settleCalibration,
+  skipEffort,
   editSet,
   findRecords,
   snapExercise,
@@ -86,6 +88,34 @@ describe("starting from last time", () => {
     expect(reps(later)).toEqual(["46x5 normal", "40x5 normal"]);
     const before = createSessionFromWorkout(one([{ kg: 46, reps: 5, kgAt: 40 }]), [old], "s", 100);
     expect(reps(before)).toEqual(["40x12 normal"]);
+  });
+});
+
+describe("an exercise swapped out and back in", () => {
+  const twice = done("b", "w1", 50, [[50, 8]]);
+  twice.exercises.push({ ...twice.exercises[0], key: "again", sets: [{ kg: 52, reps: 6, type: "normal", done: true }, { kg: 52, reps: 5, type: "normal", done: true }] });
+
+  it("counts as one record, one comparison and one performance", () => {
+    expect(findRecords(twice, [done("a", "w1", 0, [[45, 8]])])).toMatchObject([{ kg: 52, reps: 6, previous: { kg: 45, reps: 8 } }]);
+    expect(compareWith(twice, done("a", "w1", 0, [[45, 8]]))).toMatchObject([{ kg: 52, trend: "up" }]);
+    expect(compareWith(done("c", "w1", 90, [[52, 6]]), twice)[0].trend).toBe("same");
+    expect(performances("chest-press", [twice])).toHaveLength(1);
+    expect(lastPerformance("chest-press", [twice])?.sets).toHaveLength(3);
+  });
+
+  it("leaves out the light tries when one of the rows was still finding the weight", () => {
+    const mixed = { ...twice, exercises: twice.exercises.map((x, i) => (i === 0 ? { ...x, calibrating: true } : x)) };
+    expect(lastPerformance("chest-press", [mixed])?.sets.map((x) => x.kg)).toEqual([52, 52]);
+    expect(performances("chest-press", [mixed])[0].ex.sets.map((x) => x.kg)).toEqual([52, 52]);
+  });
+});
+
+describe("skipping how many reps were left", () => {
+  it("is remembered until another set is done", () => {
+    const base = createSessionFromWorkout(plan("w1", "Push", 0), [], "s", 0);
+    const skipped = skipEffort(base, 0);
+    expect(skipped.exercises.map((x) => !!x.effortSkipped)).toEqual([true, false]);
+    expect(toggleSet(skipped, 0, 0, 1000).exercises[0].effortSkipped).toBeUndefined();
   });
 });
 
