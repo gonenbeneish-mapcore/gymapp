@@ -16,7 +16,7 @@ import type { Exercise, Session, Workout } from "../data/types";
 import { doneSetCount, nextWorkout, sameDay, volume, weekDays } from "../domain/session";
 import { getWeekStart } from "../lib/weekStart";
 import { MUSCLE_LABEL } from "../domain/labels";
-import { clock, shortDate, thousands } from "../domain/format";
+import { clock, shortDate, totalWeight } from "../domain/format";
 import { exerciseSummary } from "../domain/workout";
 import { useNow } from "../lib/useNow";
 import { BackupReminder } from "./BackupReminder";
@@ -155,7 +155,7 @@ export function TrainPage() {
         action={
           <span className="text-sm text-ink-2">
             <strong className="text-ink">{thisWeek.length}</strong> workout{thisWeek.length === 1 ? "" : "s"} ·{" "}
-            {thousands(thisWeek.reduce((t, s) => t + volume(s), 0))} kg
+            {totalWeight(thisWeek.reduce((t, s) => t + volume(s), 0))}
           </span>
         }
         className="animate-rise [animation-delay:.12s]"
@@ -234,6 +234,12 @@ export function TrainPage() {
         </Section>
       ) : null}
 
+      {workouts ? (
+        <GroupedList className="animate-rise [animation-delay:.22s]">
+          <ListRow title="Plan with AI" subtitle="Ask any AI chat to change your workouts" to="/planner" chevron />
+        </GroupedList>
+      ) : null}
+
       {workouts && !program.length ? (
         <Section title="Programs" className="animate-rise [animation-delay:.24s]">
           <div className="flex flex-col gap-3 border-y border-divider py-4">
@@ -308,7 +314,7 @@ export function TrainPage() {
               {preview.exercises.map((x, i) => (
                 <li key={i} className="flex items-center justify-between gap-3 px-4 py-3">
                   <span className="font-semibold">{exercises.get(x.exerciseId)?.name ?? x.exerciseId}</span>
-                  <span className="text-right text-sm text-ink-2 tabular">{exerciseSummary(x)}</span>
+                  <span className="text-right text-sm text-ink-2 tabular">{exerciseSummary(x, exercises?.get(x.exerciseId)?.timed)}</span>
                 </li>
               ))}
             </ol>

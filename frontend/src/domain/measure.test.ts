@@ -40,7 +40,7 @@ describe("trendSeries", () => {
   it("trendAt returns the trend as of a time", () => {
     const s = trendSeries([w(0, 80), w(1, 90)]);
     expect(trendAt(s, T0 - 1)).toBeUndefined();
-    expect(trendAt(s, T0 + 0.5 * DAY)).toBe(80);
+    expect(trendAt(s, T0 + 0.5 * DAY)).toBeCloseTo(80.5);
     expect(trendAt(s, T0 + 1 * DAY)).toBe(81);
   });
 
@@ -82,6 +82,12 @@ describe("rates and changes", () => {
     expect(c).toBeLessThan(-2.5);
     expect(c).toBeGreaterThan(-3.1);
     expect(changeOver(steady, T0, 30)).toBeNull();
+  });
+
+  it("spreads a change over the whole gap when there were no weigh-ins", () => {
+    const gap = trendSeries([w(0, 90), w(98, 80), w(99, 80)]);
+    expect(weeklyRate(gap, T0 + 99 * DAY)).toBeCloseTo(-0.65, 1);
+    expect(changeOver(gap, T0 + 99 * DAY, 30)).toBeCloseTo(-2.8, 0);
   });
 
   it("averages and lows look back from now", () => {

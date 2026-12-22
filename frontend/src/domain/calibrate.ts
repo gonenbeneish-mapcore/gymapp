@@ -1,4 +1,5 @@
 import type { Equipment, Session, SessionSet } from "../data/types";
+import { exactKg, gearKg, tidyKg } from "./format";
 import { nextOpenExercise } from "./session";
 import { settingAbove, settingAtMost, snapKg } from "./machineWeights";
 
@@ -14,10 +15,10 @@ export const EFFORT_RIR: Record<Effort, number> = { light: 5, right: 3, heavy: 1
 
 /** Smallest jump when the plan doesn't give one. */
 export function defaultStepKg(equipment: Equipment): number {
-  return equipment === "free" ? 2 : 5;
+  return gearKg(equipment === "free" ? 2 : 5);
 }
 
-const round = (n: number) => Math.round(n * 100) / 100;
+const EPS = 0.02;
 
 /**
  * What comes after answering for a set at `kg`: another set at `next`, or the working weight.
@@ -35,22 +36,25 @@ export function calibrationNext(
   const lighter = answered.filter((s) => s.rir! >= EFFORT_RIR.light && s.kg < kg).map((s) => s.kg);
   const heavier = answered.filter((s) => s.rir! <= EFFORT_RIR.heavy && s.kg > kg).map((s) => s.kg);
   if (options?.length) return onStack(kg, answer, lighter, heavier, options);
+  const step = exactKg(stepKg);
 
   if (answer === "light") {
     // Jump about a quarter up while it's easy, but stay under anything already too heavy.
-    let next = kg + stepKg * Math.max(1, Math.round((kg * 0.25) / stepKg));
-    if (heavier.length) next = Math.min(next, Math.min(...heavier) - stepKg);
-    return next > kg ? { next: round(next) } : { found: kg };
+    let next = kg + step * Math.max(1, Math.round((kg * 0.25) / step));
+    if (heavier.length) next = Math.min(next, Math.min(...heavier) - step);
+    next = tidyKg(next);
+    return next > kg + EPS ? { next } : { found: kg };
   }
 
   // Too heavy: halfway back to the last weight that was too light, or about 20% down.
   if (lighter.length) {
     const low = Math.max(...lighter);
-    const mid = low + stepKg * Math.floor((kg - low) / stepKg / 2);
-    return mid > low ? { next: round(mid) } : { found: low };
+    // Weights are kept to 10 g, so two steps can measure a hair under two.
+    const mid = tidyKg(low + step * Math.floor((kg - low) / step / 2 + EPS));
+    return mid > low + EPS ? { next: mid } : { found: low };
   }
-  const next = kg - stepKg * Math.max(1, Math.round((kg * 0.2) / stepKg));
-  return next > 0 ? { next: round(next) } : { found: kg };
+  const next = tidyKg(kg - step * Math.max(1, Math.round((kg * 0.2) / step)));
+  return next > 0 ? { next } : { found: kg };
 }
 
 /** `calibrationNext` on a machine whose settings are known: same moves, always landing on a real setting. */
@@ -159,8 +163,8 @@ export function calibrationStartKg(lastKg: number | undefined, plannedKg: number
     if (lastKg && lastKg > 0) return settingAtMost(lastKg * 0.6, options) ?? options[0];
     return snapKg(plannedKg > 0 ? plannedKg : options[0], options);
   }
-  if (lastKg && lastKg > 0) return Math.max(stepKg, Math.floor((lastKg * 0.6) / stepKg + 1e-9) * stepKg);
-  return plannedKg > 0 ? plannedKg : stepKg;
+  if (lastKg && lastKg > 0) return tidyKg(Math.max(stepKg, Math.floor((lastKg * 0.6) / exactKg(stepKg) + 1e-9) * exactKg(stepKg)));
+  return plannedKg > 0 ? gearKg(plannedKg) : stepKg;
 }
 
 /** Switch an exercise that hasn't started yet to weight-finding: one light set at the bottom of its range. */

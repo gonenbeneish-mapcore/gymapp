@@ -6,8 +6,8 @@ export type SaveResult = "shared" | "downloaded" | "cancelled";
  * normal download where sharing files isn't supported. Must be called from a
  * tap (browsers only allow sharing in response to the user).
  */
-export async function saveTextFile(name: string, text: string): Promise<SaveResult> {
-  for (const type of ["application/json", "text/plain"]) {
+export async function saveTextFile(name: string, text: string, mime = "application/json"): Promise<SaveResult> {
+  for (const type of [mime, "text/plain"]) {
     const file = new File([text], name, { type });
     if (navigator.canShare?.({ files: [file] })) {
       try {
@@ -20,7 +20,7 @@ export async function saveTextFile(name: string, text: string): Promise<SaveResu
     }
   }
 
-  const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+  const url = URL.createObjectURL(new Blob([text], { type: mime }));
   try {
     const a = document.createElement("a");
     a.href = url;

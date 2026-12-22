@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { Exercise, ExerciseNote } from "../data/types";
 import { saveMachineWeights, savePlateKg } from "../data/sessions";
 import { MUSCLE_LABEL } from "../domain/labels";
-import { kg } from "../domain/format";
+import { fromUnit, padStep, toUnit, typedWeight, weight, weightUnit, weightValue } from "../domain/format";
 import { evenStack, parseWeights, poundStack, stackFor, stackLabel } from "../domain/machineWeights";
 import { NumberPadSheet } from "../ui/NumberPad";
 import { Sheet } from "../ui/Sheet";
@@ -111,9 +111,9 @@ export function MachineInfo({
   if (spec.emptyKgPerSide)
     rows.push([
       "Empty machine",
-      spec.oneHorn ? `About ${kg(spec.emptyKgPerSide)} kg before plates` : `About ${kg(spec.emptyKgPerSide)} kg per arm before plates`,
+      spec.oneHorn ? `About ${weight(spec.emptyKgPerSide)} before plates` : `About ${weight(spec.emptyKgPerSide)} per arm before plates`,
     ]);
-  if (spec.addOnKg) rows.push(["Add-on weight", `+${kg(spec.addOnKg)} kg with the lever`]);
+  if (spec.addOnKg) rows.push(["Add-on weight", `+${weight(spec.addOnKg)} with the lever`]);
   if (spec.adjust) rows.push(["Adjust", spec.adjust.length ? spec.adjust.join(" · ") : "Nothing to adjust, just sit and go"]);
   const plate = note?.plateKg ?? spec.plateKg;
 
@@ -127,10 +127,10 @@ export function MachineInfo({
           <span className="w-[104px] shrink-0 text-[13px] font-semibold text-ink-3">Smallest plate</span>
           {plate ? (
             <span className="text-ink">
-              {kg(plate)} kg <span className="text-[13px] font-semibold text-accent-text">· change</span>
+              {weight(plate)} <span className="text-[13px] font-semibold text-accent-text">· change</span>
             </span>
           ) : (
-            <span className="font-semibold text-accent-text">Add it (2.5 kg is assumed until then)</span>
+            <span className="font-semibold text-accent-text">Add it ({padStep()} {weightUnit()} is assumed until then)</span>
           )}
         </button>
       ) : (
@@ -163,13 +163,13 @@ export function MachineInfo({
         <NumberPadSheet
           open
           title="Smallest plate you use"
-          unit="kg"
-          initial={plate ? kg(plate) : ""}
+          unit={weightUnit()}
+          initial={plate ? weightValue(plate) : ""}
           options={{ decimals: 2, maxInt: 2, step: 0.5 }}
           onClose={() => setEditingPlate(false)}
           onDone={(v) => {
             setEditingPlate(false);
-            const n = Number.parseFloat(v);
+            const n = typedWeight(Number.parseFloat(v), undefined, plate);
             void savePlateKg(e.id, Number.isFinite(n) && n > 0 && n <= 25 ? n : undefined);
           }}
         />
@@ -188,7 +188,7 @@ export function MachineInfo({
   );
 }
 
-/** Type the kg printed next to each pin hole, or fill them in from the plate size. */
+/** Type the weights printed next to each pin hole, or fill them in from the plate size. */
 export function MachineWeightsSheet({
   open,
   exercise: e,
@@ -211,9 +211,15 @@ export function MachineWeightsSheet({
 
 function WeightsForm({ exercise: e, note, onSaved }: { exercise: Exercise; note?: ExerciseNote; onSaved?: (weights: number[] | undefined) => void }) {
   const current = stackFor(e, note);
-  const [text, setText] = useState(current ? current.map(kg).join(", ") : "");
+  const [text, setText] = useState(current ? current.map(weightValue).join(", ") : "");
   const parsed = parseWeights(text);
-  const top = e.machine?.stackKg ?? (parsed.length ? parsed[parsed.length - 1] : 100);
+  // Numbers that read the same as a setting we know keep its exact weight.
+  const known = [...(current ?? []), ...(e.machine?.weights ?? [])];
+  const unit = weightUnit();
+  const topKg = e.machine?.stackKg ?? (parsed.length ? fromUnit(parsed[parsed.length - 1]) : 100);
+  // In kg, a pound stack is labelled in rounded kg (5, 9, 14 …); in lb it's the plates themselves.
+  const poundPlates = unit === "kg" ? poundStack(topKg) : evenStack(Math.round(toUnit(topKg) / 10) * 10, 10);
+  const kiloPlates = unit === "kg" ? evenStack(topKg, 5) : evenStack(topKg, 5).map(weightValue);
   const save = async (w: number[] | undefined) => {
     await saveMachineWeights(e.id, w);
     onSaved?.(w);
@@ -223,11 +229,11 @@ function WeightsForm({ exercise: e, note, onSaved }: { exercise: Exercise; note?
       <div>
         <h2 className="text-[17px] font-bold">Weights on the {e.name.toLowerCase()}</h2>
         <p className="mt-1 text-sm text-ink-2">
-          Type the kg printed next to each pin hole, lightest first. The app then only suggests weights this machine has, and fixes the sets of today's workout.
+          Type the {unit} printed next to each pin hole, lightest first. The app then only suggests weights this machine has, and fixes the sets of today's workout.
         </p>
       </div>
       <textarea
-        aria-label="Weights on the stack, in kg"
+        aria-label={`Weights on the stack, in ${unit}`}
         value={text}
         onChange={(ev) => setText(ev.target.value)}
         rows={3}
@@ -237,24 +243,24 @@ function WeightsForm({ exercise: e, note, onSaved }: { exercise: Exercise; note?
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
-          onClick={() => setText(poundStack(top).join(", "))}
+          onClick={() => setText(poundPlates.join(", "))}
           className="h-9 rounded-full bg-surface-2 px-3.5 text-[13px] font-semibold text-ink"
         >
-          10 lb plates (5, 9, 14 …)
+          10 lb plates ({poundPlates.slice(0, 3).join(", ")} …)
         </button>
         <button
           type="button"
-          onClick={() => setText(evenStack(top, 5).map(kg).join(", "))}
+          onClick={() => setText(kiloPlates.join(", "))}
           className="h-9 rounded-full bg-surface-2 px-3.5 text-[13px] font-semibold text-ink"
         >
-          5 kg plates (5, 10, 15 …)
+          5 kg plates ({kiloPlates.slice(0, 3).join(", ")} …)
         </button>
       </div>
       <p className="text-[13px] text-ink-3">
-        {parsed.length ? `${parsed.length} settings, ${kg(parsed[0])} to ${kg(parsed[parsed.length - 1])} kg.` : "No weights yet."}
-        {e.machine?.addOnKg ? ` The +${kg(e.machine.addOnKg)} kg add-on lever is counted on top.` : ""}
+        {parsed.length ? `${parsed.length} settings, ${parsed[0]} to ${parsed[parsed.length - 1]} ${unit}.` : "No weights yet."}
+        {e.machine?.addOnKg ? ` The +${weight(e.machine.addOnKg)} add-on lever is counted on top.` : ""}
       </p>
-      <Button size="lg" block disabled={parsed.length < 2} onClick={() => void save(parsed)}>
+      <Button size="lg" block disabled={parsed.length < 2} onClick={() => void save(parsed.map((n) => typedWeight(n, known)))}>
         Save
       </Button>
       {note?.weights ? (

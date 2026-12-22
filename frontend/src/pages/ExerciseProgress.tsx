@@ -3,22 +3,22 @@ import { Link } from "react-router-dom";
 import type { Session } from "../data/types";
 import { exerciseProgress, type ProgressPoint } from "../domain/history";
 import { exerciseHistory, type SetRef } from "../domain/exerciseStats";
-import { kg, shortDate, thousands } from "../domain/format";
+import { num, setText, shortDate, thousands, toUnit, weightUnit, weightValue } from "../domain/format";
 import { Segmented } from "../ui/controls";
 import { ChevronRightIcon } from "../ui/icons";
 
 type Metric = "top" | "e1rm" | "volume" | "reps";
 
-const METRIC: Record<Metric, { label: string; unit: string; value: (p: ProgressPoint) => number | undefined; about: string }> = {
-  top: { label: "Heaviest", unit: "kg", value: (p) => p.topKg, about: "Heaviest set each workout" },
+const METRIC: Record<Metric, { label: string; unit: () => string; value: (p: ProgressPoint) => number | undefined; about: string }> = {
+  top: { label: "Heaviest", unit: weightUnit, value: (p) => Number(weightValue(p.topKg)), about: "Heaviest set each workout" },
   e1rm: {
     label: "Est. 1RM",
-    unit: "kg",
-    value: (p) => p.e1rm,
+    unit: weightUnit,
+    value: (p) => (p.e1rm === undefined ? undefined : toUnit(p.e1rm)),
     about: "Estimated one-rep max: what you could lift once, worked out from your sets of 12 reps or fewer",
   },
-  volume: { label: "Volume", unit: "kg", value: (p) => p.volume, about: "Total kg × reps each workout, warm-ups left out" },
-  reps: { label: "Reps", unit: "reps", value: (p) => p.reps, about: "Total reps each workout, warm-ups left out" },
+  volume: { label: "Volume", unit: weightUnit, value: (p) => toUnit(p.volume), about: "Total weight × reps each workout, warm-ups left out" },
+  reps: { label: "Reps", unit: () => "reps", value: (p) => p.reps, about: "Total reps each workout, warm-ups left out" },
 };
 
 /** "Your history" on an exercise page: totals, a progress chart and the recent workouts. */
@@ -45,8 +45,8 @@ export function ExerciseProgress({ exerciseId, completed, timed }: { exerciseId:
         <>
           <div className="grid grid-cols-3 gap-3">
             <Stat label="Workouts" value={String(summary.times)} />
-            <Stat label={`Last · ${shortDate(summary.last.at)}`} value={setText(summary.last, timed)} />
-            <Stat label={`Best · ${shortDate(summary.best.at)}`} value={setText(summary.best, timed)} accent />
+            <Stat label={`Last · ${shortDate(summary.last.at)}`} value={shortSet(summary.last, timed)} />
+            <Stat label={`Best · ${shortDate(summary.best.at)}`} value={shortSet(summary.best, timed)} accent />
           </div>
           {points.length >= 2 ? (
             <>
@@ -72,9 +72,9 @@ export function ExerciseProgress({ exerciseId, completed, timed }: { exerciseId:
   );
 }
 
-function setText(s: SetRef, timed?: boolean) {
-  if (timed) return s.kg ? `${kg(s.kg)} kg · ${s.reps}s` : `${s.reps}s`;
-  return s.kg ? `${kg(s.kg)} × ${s.reps}` : `${s.reps} reps`;
+function shortSet(s: SetRef, timed?: boolean) {
+  if (timed) return setText(s, true);
+  return s.kg ? `${weightValue(s.kg)} × ${s.reps}` : `${s.reps} reps`;
 }
 
 function Stat({ label, value, accent }: { label: string; value: string; accent?: boolean }) {
@@ -87,7 +87,7 @@ function Stat({ label, value, accent }: { label: string; value: string; accent?:
 }
 
 function fmt(v: number, metric: Metric) {
-  return metric === "volume" ? thousands(v) : kg(Math.round(v * 10) / 10);
+  return metric === "volume" ? thousands(v) : num(Math.round(v * 10) / 10);
 }
 
 function Chart({ points, metric, timed }: { points: ProgressPoint[]; metric: Metric; timed?: boolean }) {
@@ -115,7 +115,7 @@ function Chart({ points, metric, timed }: { points: ProgressPoint[]; metric: Met
   const path = pts.map((p, i) => `${i ? "L" : "M"}${x(i, p.at).toFixed(1)} ${y(p.v).toFixed(1)}`).join(" ");
   const first = pts[0];
   const last = pts[pts.length - 1];
-  const unit = metric === "reps" && timed ? "s" : m.unit;
+  const unit = metric === "reps" && timed ? "s" : m.unit();
   const date = (t: number) => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
   return (
@@ -168,7 +168,7 @@ function Recent({ points, timed }: { points: ProgressPoint[]; timed?: boolean })
             <Link to={`/history/${p.sessionId}`} className="flex min-h-[48px] items-center gap-3 py-2 text-[15px] text-ink">
               <span className="flex-1">{shortDate(p.at)}</span>
               <span className="tabular text-ink-2">
-                {setText({ kg: p.topKg, reps: p.topReps, at: p.at }, timed)}
+                {shortSet({ kg: p.topKg, reps: p.topReps, at: p.at }, timed)}
               </span>
               <ChevronRightIcon size={14} className="shrink-0 text-ink-3" />
             </Link>

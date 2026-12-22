@@ -4,10 +4,12 @@ import { BrowserRouter } from "react-router-dom";
 import "./index.css";
 import App from "./App.tsx";
 import { applyAppearance } from "./lib/appearance";
+import { applyUnit } from "./lib/units";
 import { requestPersistentStorage, setupPwa } from "./lib/pwa";
 import { ensureSeeded } from "./data/seed";
 
 applyAppearance();
+applyUnit();
 setupPwa();
 void requestPersistentStorage();
 void ensureSeeded();

@@ -28,6 +28,9 @@ export const SET_TYPE_MARK: Record<Exclude<SetType, "normal">, string> = {
   failure: "F",
 };
 
+/** How a workout felt; saved as 1 (easy) to 5 (max). */
+export const FEEL_LABELS = ["Easy", "Light", "Solid", "Hard", "Max"];
+
 export const SET_TYPE_LABEL: Record<SetType, string> = {
   normal: "Normal set",
   warmup: "Warm-up set",

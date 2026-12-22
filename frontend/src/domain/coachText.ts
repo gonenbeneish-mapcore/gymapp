@@ -1,5 +1,5 @@
 import type { Advice, Target } from "./coach";
-import { kg as fmtKg } from "./format";
+import { weight } from "./format";
 
 export type AdviceText = {
   title: string;
@@ -30,14 +30,13 @@ function dateLabel(ms: number) {
 /** Plain-English wording for a piece of advice. */
 export function adviceText(a: Advice, o: TextOptions = {}): AdviceText {
   const unit = o.timed ? "s" : "reps";
-  const kg = (n: number) => `${fmtKg(n)} kg`;
   switch (a.kind) {
     case "settle": {
       const t = o.target;
       const left = t?.rirMin !== undefined ? `${rirLabel({ min: t.rirMin, max: t.rirMax ?? t.rirMin })} reps left` : "a couple of reps left";
       return {
         title: "Settle the effort",
-        body: `${kg(a.kg)} is the weight you found. Do every set and stop with ${left}. If it's clearly too light or too heavy, change it.`,
+        body: `${weight(a.kg)} is the weight you found. Do every set and stop with ${left}. If it's clearly too light or too heavy, change it.`,
         tone: "steady",
       };
     }
@@ -54,7 +53,7 @@ export function adviceText(a: Advice, o: TextOptions = {}): AdviceText {
             : "";
       return {
         title: "Time to go heavier",
-        body: `Last time every set reached ${a.topReps} ${unit} at ${kg(a.lastKg)}.${how} Expect fewer reps at first.`,
+        body: `Last time every set reached ${a.topReps} ${unit} at ${weight(a.lastKg)}.${how} Expect fewer reps at first.`,
         useKg: a.next.kg,
         tone: "go",
       };
@@ -62,7 +61,7 @@ export function adviceText(a: Advice, o: TextOptions = {}): AdviceText {
     case "top":
       return {
         title: "Top of the stack",
-        body: `Every set reached ${a.topReps} ${unit} at ${kg(a.lastKg)}. This machine can't go heavier, so add reps or slow the lowering down.`,
+        body: `Every set reached ${a.topReps} ${unit} at ${weight(a.lastKg)}. This machine can't go heavier, so add reps or slow the lowering down.`,
         tone: "steady",
       };
     case "bodyweight-top":
@@ -74,9 +73,9 @@ export function adviceText(a: Advice, o: TextOptions = {}): AdviceText {
         tone: "go",
       };
     case "add-reps": {
-      const done = a.kg > 0 ? `${a.reps.join(", ")} at ${kg(a.kg)}` : `${a.reps.join(", ")} ${unit}`;
+      const done = a.kg > 0 ? `${a.reps.join(", ")} at ${weight(a.kg)}` : `${a.reps.join(", ")} ${unit}`;
       const more = o.timed ? "hold a few seconds longer" : "add 1 or 2 reps somewhere";
-      const todo = a.kg > 0 ? `Keep ${kg(a.kg)} and ${more}` : more.charAt(0).toUpperCase() + more.slice(1);
+      const todo = a.kg > 0 ? `Keep ${weight(a.kg)} and ${more}` : more.charAt(0).toUpperCase() + more.slice(1);
       return {
         title: o.timed ? "Hold a bit longer" : "Add a rep or two",
         body: `Last time: ${done}. ${todo}, at the same effort. The goal is ${a.topReps}${o.timed ? " s" : ""} on every set.`,
@@ -86,20 +85,20 @@ export function adviceText(a: Advice, o: TextOptions = {}): AdviceText {
     case "go-back":
       return {
         title: "Step back a little",
-        body: `At ${kg(a.triedKg)} your first set fell below ${a.lo} ${unit}. Go back to ${kg(a.kg)} and build reps for a week or two.`,
+        body: `At ${weight(a.triedKg)} your first set fell below ${a.lo} ${unit}. Go back to ${weight(a.kg)} and build reps for a week or two.`,
         useKg: a.kg,
         tone: "careful",
       };
     case "hold":
       return {
-        title: `Stay at ${kg(a.kg)}`,
+        title: `Stay at ${weight(a.kg)}`,
         body: `Last time you had ${a.rir} ${a.rir === 1 ? "rep" : "reps"} left, harder than the ${rirLabel(a.target)} aimed for. Repeat this weight until it feels right.`,
         tone: "careful",
       };
     case "stalled":
       return {
         title: "Stuck for 2 weeks",
-        body: `No new rep or weight since ${dateLabel(a.since)}. Check sleep, food and stress first. Then drop about 10% to ${kg(a.lighterKg)} and build back up.`,
+        body: `No new rep or weight since ${dateLabel(a.since)}. Check sleep, food and stress first. Then drop about 10% to ${weight(a.lighterKg)} and build back up.`,
         useKg: a.lighterKg,
         tone: "careful",
       };

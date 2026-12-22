@@ -20,6 +20,7 @@ export async function startWorkout(workoutId: string): Promise<string> {
     if (active) return active.id;
     const workout = await db.workouts.get(workoutId);
     if (!workout) throw new Error("Workout not found");
+    if (!workout.exercises.length) throw new Error("Workout has no exercises");
     const ids = workout.exercises.map((x) => x.exerciseId);
     const infos = new Map((await db.exercises.bulkGet(ids)).filter((e) => !!e).map((e) => [e.id, e]));
     const notes = new Map((await db.exerciseNotes.bulkGet(ids)).filter((n) => !!n).map((n) => [n.exerciseId, n]));

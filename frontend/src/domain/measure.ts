@@ -57,14 +57,13 @@ export function trendSeries(entries: Measurement[]): TrendPoint[] {
   return out;
 }
 
-/** Trend as it stood at time `t` (last point on or before it). */
+/** Trend at time `t`, on the straight line between the points around it, so a long gap doesn't count as a sudden change. */
 export function trendAt(series: TrendPoint[], t: number): number | undefined {
-  let found: number | undefined;
-  for (const p of series) {
-    if (p.at > t) break;
-    found = p.trend;
-  }
-  return found;
+  const i = series.findIndex((p) => p.at > t);
+  if (i === 0) return undefined;
+  if (i === -1) return series[series.length - 1]?.trend;
+  const [a, b] = [series[i - 1], series[i]];
+  return a.trend + ((b.trend - a.trend) * (t - a.at)) / (b.at - a.at);
 }
 
 /**

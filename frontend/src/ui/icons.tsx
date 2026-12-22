@@ -162,6 +162,11 @@ export const SlidersIcon = (p: IconProps) => (
     <circle cx="9" cy="17" r="2" />
   </Outline>
 );
+export const SwapIcon = (p: IconProps) => (
+  <Outline strokeWidth={2} {...p}>
+    <path d="M4 8.5h15M15 4.5l4 4-4 4M20 15.5H5M9 11.5l-4 4 4 4" />
+  </Outline>
+);
 export const InfoIcon = (p: IconProps) => (
   <Outline {...p}>
     <circle cx="12" cy="12" r="9" />

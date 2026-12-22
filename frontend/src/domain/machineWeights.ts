@@ -1,7 +1,6 @@
 import type { Exercise, ExerciseNote } from "../data/types";
-import { kg } from "./format";
+import { KG_PER_LB, weightUnit, weightValue } from "./format";
 
-const KG_PER_LB = 0.45359237;
 const EPS = 0.01;
 
 /**
@@ -72,6 +71,6 @@ export function settingAbove(kg: number, options: number[]): number | undefined 
 
 /** "5, 9, 14 … 68, 73, 77 kg": a stack list short enough for one line. */
 export function stackLabel(weights: number[]): string {
-  const list = weights.length > 7 ? [...weights.slice(0, 3).map(kg), "…", ...weights.slice(-3).map(kg)] : weights.map(kg);
-  return `${list.join(", ").replace(", …,", " …")} kg`;
+  const list = weights.length > 7 ? [...weights.slice(0, 3).map(weightValue), "…", ...weights.slice(-3).map(weightValue)] : weights.map(weightValue);
+  return `${list.join(", ").replace(", …,", " …")} ${weightUnit()}`;
 }

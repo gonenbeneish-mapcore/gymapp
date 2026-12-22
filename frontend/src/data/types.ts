@@ -84,7 +84,15 @@ export type ExerciseNote = {
 export type SetType = "normal" | "warmup" | "drop" | "failure";
 
 /** One planned set. With `repsMax`, the target is a range: `reps` to `repsMax` (e.g. 8–12). */
-export type PlannedSet = { kg: number; reps: number; repsMax?: number; type?: SetType };
+export type PlannedSet = {
+  kg: number;
+  reps: number;
+  repsMax?: number;
+  type?: SetType;
+  /** When the weight or the reps were last changed on purpose. Newer than the last workout, they win over what was done then. */
+  kgAt?: number;
+  repsAt?: number;
+};
 
 /** Reps in reserve: how many more good reps were left when the set stopped. */
 export type RirRange = { min: number; max: number };

@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { fromUnit, setWeightUnit, weightValue } from "./format";
 import { nextWeight } from "./progression";
 
 const free = { equipment: "free" as const };
@@ -40,6 +41,19 @@ describe("nextWeight", () => {
   it("has nothing for bodyweight or zero weight", () => {
     expect(nextWeight(0, free)).toBeNull();
     expect(nextWeight(10, { equipment: "bodyweight" })).toBeNull();
+  });
+});
+
+describe("nextWeight in pounds", () => {
+  afterEach(() => setWeightUnit("kg"));
+  it("always goes up by the step, never to the same weight", () => {
+    setWeightUnit("lb");
+    for (const step of [5, 10]) {
+      for (let lb = step; lb <= 500; lb += step) {
+        const next = nextWeight(fromUnit(lb), { equipment: "free", plateKg: fromUnit(step) });
+        expect(next && "kg" in next && weightValue(next.kg)).toBe(String(lb + step));
+      }
+    }
   });
 });
 

@@ -1,11 +1,21 @@
 import { describe, expect, it } from "vitest";
-import type { Session, Workout } from "../data/types";
+import type { Exercise, PlannedSet, Session, Workout } from "../data/types";
 import {
+  addDoneSet,
+  addEntry,
+  addPastEntry,
   addSet,
+  fixSet,
+  newEntry,
+  removeEntry,
+  swapEntry,
+  withMinutes,
   applyWeight,
   adjustRest,
   compareWith,
   createSessionFromWorkout,
+  lastPerformance,
+  settleCalibration,
   editSet,
   findRecords,
   snapExercise,
@@ -50,6 +60,53 @@ function done(id: string, workoutId: string, at: number, chest: [number, number]
     ],
   };
 }
+
+describe("starting from last time", () => {
+  const one = (sets: PlannedSet[]): Workout => ({ ...plan("w1", "Push", 0), exercises: [{ exerciseId: "chest-press", sets }] });
+  const reps = (s: Session) => s.exercises[0].sets.map((x) => `${x.kg}x${x.reps} ${x.type}`);
+
+  it("never uses light sets from finding the weight as work sets", () => {
+    const old = done("old", "w1", 50, [[6, 6], [8, 6], [10, 6], [10, 7], [10, 8]]);
+    old.exercises[0].sets[0].type = "warmup";
+    old.exercises[0].sets[1].type = "warmup";
+    const s = createSessionFromWorkout(one([{ kg: 10, reps: 6 }, { kg: 10, reps: 6 }, { kg: 10, reps: 6 }]), [old], "s", 100);
+    expect(reps(s)).toEqual(["10x6 normal", "10x7 normal", "10x8 normal"]);
+  });
+
+  it("matches warm-ups with warm-ups", () => {
+    const old = done("old", "w1", 50, [[20, 10], [42.5, 8]]);
+    old.exercises[0].sets[0].type = "warmup";
+    const s = createSessionFromWorkout(one([{ kg: 15, reps: 10, type: "warmup" }, { kg: 40, reps: 8 }]), [old], "s", 100);
+    expect(reps(s)).toEqual(["20x10 warmup", "42.5x8 normal"]);
+  });
+
+  it("uses a weight or reps changed in the plan since then", () => {
+    const old = done("old", "w1", 50, [[40, 12], [40, 12]]);
+    const later = createSessionFromWorkout(one([{ kg: 46, reps: 5, kgAt: 60 }, { kg: 40, reps: 5, repsAt: 60 }]), [old], "s", 100);
+    expect(reps(later)).toEqual(["46x5 normal", "40x5 normal"]);
+    const before = createSessionFromWorkout(one([{ kg: 46, reps: 5, kgAt: 40 }]), [old], "s", 100);
+    expect(reps(before)).toEqual(["40x12 normal"]);
+  });
+});
+
+describe("settleCalibration", () => {
+  it("counts real sets added later to an exercise still finding its weight", () => {
+    const s = done("a", "w1", 50, [[8, 6], [20, 10]]);
+    s.exercises[0] = { ...s.exercises[0], calibrating: true, plannedSets: 3 };
+    s.exercises[0].sets[0].type = "warmup";
+    const r = settleCalibration(s);
+    expect(r.found).toEqual([{ exerciseId: "chest-press", kg: 20 }]);
+    expect(r.session.exercises[0].calibrating).toBeUndefined();
+    expect(lastPerformance("chest-press", [r.session])).toBeDefined();
+  });
+
+  it("leaves light sets alone", () => {
+    const s = done("a", "w1", 50, [[8, 6]]);
+    s.exercises[0] = { ...s.exercises[0], calibrating: true };
+    s.exercises[0].sets[0].type = "warmup";
+    expect(settleCalibration(s).session).toBe(s);
+  });
+});
 
 describe("createSessionFromWorkout", () => {
   it("uses the plan when there is no history", () => {
@@ -109,11 +166,17 @@ describe("toggleSet and rest", () => {
     expect(s.restEndsAt).toBeNull();
   });
 
-  it("un-ticking clears doneAt and keeps the timer", () => {
+  it("undoing the last tick clears doneAt and stops the timer", () => {
     const a = toggleSet(base, 0, 0, 1000);
     const b = toggleSet(a, 0, 0, 2000);
     expect(b.exercises[0].sets[0]).toMatchObject({ done: false, doneAt: undefined });
-    expect(b.restEndsAt).toBe(a.restEndsAt);
+    expect(b.restEndsAt).toBeNull();
+  });
+
+  it("undoing an older tick leaves the timer alone", () => {
+    const base = createSessionFromWorkout({ ...plan("w1", "Push", 0), exercises: [{ exerciseId: "chest-press", sets: [{ kg: 40, reps: 8 }, { kg: 40, reps: 8 }] }] }, [], "s", 0);
+    const two = toggleSet(toggleSet(base, 0, 0, 1000), 0, 1, 5000);
+    expect(toggleSet(two, 0, 0, 6000).restEndsAt).toBe(two.restEndsAt);
   });
 
   it("adjustRest never goes below now", () => {
@@ -180,6 +243,13 @@ describe("planning", () => {
     expect(nextWorkout(ws, [])?.id).toBe("p");
     expect(nextWorkout(ws, [done("x", "l", 5, [[1, 1]])])?.id).toBe("g");
     expect(nextWorkout(ws, [done("x", "g", 5, [[1, 1]])])?.id).toBe("p");
+  });
+
+  it("skips workouts without exercises", () => {
+    const ws = [{ ...plan("a", "A", 0), exercises: [] }, plan("b", "B", 1), { ...plan("c", "C", 2), exercises: [] }];
+    expect(nextWorkout(ws, [])?.id).toBe("b");
+    expect(nextWorkout(ws, [done("x", "b", 5, [[1, 1]])])?.id).toBe("b");
+    expect(nextWorkout([ws[0]], [])).toBeUndefined();
   });
 
   it("weeks start on Monday", () => {
@@ -303,5 +373,67 @@ describe("programs and effort", () => {
     s = setEffort(s, 0, 2);
     expect(s.exercises[0].sets.map((x) => x.rir)).toEqual([undefined, 2]);
     expect(loggedEffort(s.exercises[0])).toBe(2);
+  });
+});
+
+describe("changing exercises during a workout", () => {
+  const info = (id: string, patch: Partial<Exercise> = {}): Exercise => ({
+    id, name: id, equipment: "machine", primary: [], secondary: [], description: "", steps: [], mistakes: [], alternatives: [], builtIn: true, ...patch,
+  });
+  const running = () => createSessionFromWorkout(plan("w1", "Push", 0), [], "s1", 1000);
+  const before = [done("old", "w1", 0, [[50, 9], [50, 8]])];
+
+  it("starts an added exercise from last time and goes to it", () => {
+    const s = addEntry(running(), newEntry(info("chest-press"), before, { key: "n", restSeconds: 90 }));
+    expect(s.currentIndex).toBe(2);
+    expect(s.exercises[2].sets.map((x) => [x.kg, x.reps, x.prevKg])).toEqual([[50, 9, 50], [50, 8, 50]]);
+  });
+
+  it("finds the weight of one never done, on a real setting; bodyweight needs none", () => {
+    const e = newEntry(info("row"), [], { key: "n", restSeconds: 90, options: [7, 12, 17] });
+    expect(e).toMatchObject({ calibrating: true, plannedSets: 3 });
+    expect(e.sets).toHaveLength(1);
+    expect([7, 12, 17]).toContain(e.sets[0].kg);
+    expect(newEntry(info("push-up", { equipment: "bodyweight" }), [], { key: "n", restSeconds: 90 }).sets).toHaveLength(3);
+  });
+
+  it("swaps in place before the first set, keeping sets, rest and targets", () => {
+    const s = running();
+    const like = { ...s.exercises[0], targetRir: { min: 1, max: 2 } };
+    const e = newEntry(info("dips", { equipment: "bodyweight" }), [], { key: "n", restSeconds: like.restSeconds, like });
+    const next = swapEntry(s, 0, e);
+    expect(next.exercises.map((x) => x.exerciseId)).toEqual(["dips", "pec-fly"]);
+    expect(next.exercises[0]).toMatchObject({ restSeconds: 90, targetRir: { min: 1, max: 2 } });
+    expect(next.exercises[0].sets.map((x) => x.targetReps)).toEqual([10, 10]);
+    // Reps don't become seconds.
+    const timed = newEntry(info("plank", { equipment: "bodyweight", timed: true }), [], { key: "n", restSeconds: 90, like });
+    expect(timed.sets[0]).toMatchObject({ reps: 30 });
+    expect(timed.sets[0].targetReps).toBeUndefined();
+  });
+
+  it("keeps the sets already done when swapping halfway", () => {
+    const s = toggleSet(running(), 0, 0, 2000);
+    const e = newEntry(info("chest-dip"), [], { key: "n", restSeconds: 90, like: s.exercises[0] });
+    const next = swapEntry(s, 0, e);
+    expect(next.exercises.map((x) => [x.exerciseId, x.sets.length])).toEqual([["chest-press", 1], ["chest-dip", 1], ["pec-fly", 1]]);
+    expect(next.exercises[1].plannedSets).toBe(1);
+    expect(next.currentIndex).toBe(1);
+    expect(next.restEndsAt).toBe(s.restEndsAt);
+  });
+
+  it("removes an exercise but never the last one", () => {
+    const s = removeEntry({ ...running(), currentIndex: 1 }, 0);
+    expect(s.exercises.map((x) => x.exerciseId)).toEqual(["pec-fly"]);
+    expect(s.currentIndex).toBe(0);
+    expect(removeEntry(s, 0)).toBe(s);
+  });
+
+  it("fixes a finished workout without touching other sets", () => {
+    const old = done("old", "w1", 0, [[50, 9], [50, 8]]);
+    const fixed = fixSet(old, 0, 0, { kg: 55 });
+    expect(fixed.exercises[0].sets.map((x) => x.kg)).toEqual([55, 50]);
+    expect(addDoneSet(old, 0).exercises[0].sets.at(-1)).toMatchObject({ kg: 50, reps: 8, done: true });
+    expect(addPastEntry(old, info("chest-press"), before, "n").exercises.at(-1)!.sets).toEqual([{ kg: 50, reps: 9, type: "normal", done: true }]);
+    expect(withMinutes(old, 45).endedAt).toBe(old.startedAt + 45 * 60_000);
   });
 });

@@ -1,18 +1,18 @@
 import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import clsx from "clsx";
 import { Button } from "../ui/Button";
 import { Sheet } from "../ui/Sheet";
 import { NumberPadSheet } from "../ui/NumberPad";
+import { ChoiceGrid } from "../ui/ChoiceGrid";
 import { ChevronDownIcon, ChevronLeftIcon, PlayIcon, PlusIcon } from "../ui/icons";
 import { ExerciseThumb } from "../ui/ExerciseThumb";
-import { ExerciseBrowser } from "./ExerciseBrowser";
+import { ExercisePicker } from "./ExercisePicker";
 import { RepRangePicker } from "./RepRangePicker";
-import { useActiveSession, useCompletedSessions, useExerciseMap, useWorkout } from "../data/hooks";
+import { useActiveSession, useCompletedSessions, useExerciseMap, useNotesMap, useWorkout } from "../data/hooks";
 import { deleteWorkout, updateWorkout } from "../data/workouts";
 import { startWorkout } from "../data/sessions";
-import type { Exercise, PlannedSet, Workout } from "../data/types";
+import type { PlannedSet, Workout } from "../data/types";
 import {
   REST_CHOICES,
   addExercise,
@@ -34,7 +34,8 @@ import {
 } from "../domain/workout";
 import { nextSetType } from "../domain/session";
 import { SET_TYPE_LABEL, SET_TYPE_MARK } from "../domain/labels";
-import { kg } from "../domain/format";
+import { padStep, typedWeight, weightUnit, weightValue } from "../domain/format";
+import { optionsFor } from "../domain/machineWeights";
 
 type PadTarget = { ex: number; set: number; field: "kg" | "reps" };
 
@@ -49,6 +50,7 @@ export function WorkoutEditorPage() {
 function Editor({ workout: w }: { workout: Workout }) {
   const navigate = useNavigate();
   const exercises = useExerciseMap();
+  const notes = useNotesMap();
   const completed = useCompletedSessions();
   const active = useActiveSession();
   const [name, setName] = useState(w.name);
@@ -83,6 +85,7 @@ function Editor({ workout: w }: { workout: Workout }) {
 
   const sets = totalSets(w);
   const padSet = pad ? w.exercises[pad.ex]?.sets[pad.set] : undefined;
+  const padTimed = pad ? exercises?.get(w.exercises[pad.ex]?.exerciseId)?.timed : undefined;
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-col gap-4 px-4 pt-safe pb-[calc(110px+env(safe-area-inset-bottom))]">
@@ -154,7 +157,7 @@ function Editor({ workout: w }: { workout: Workout }) {
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-base font-semibold">{info?.name ?? x.exerciseId}</span>
                   <span className="mt-0.5 block text-[13px] text-ink-3 tabular">
-                    {exerciseSummary(x)} · rest {restLabel(rest)}
+                    {exerciseSummary(x, info?.timed)} · rest {restLabel(rest)}
                   </span>
                 </span>
                 <ChevronDownIcon size={18} className={clsx("shrink-0 text-ink-3 transition-transform", isOpen && "rotate-180")} />
@@ -164,8 +167,8 @@ function Editor({ workout: w }: { workout: Workout }) {
                 <div className="flex flex-col gap-2 px-3.5 pb-3.5">
                   <div className="grid grid-cols-[44px_1fr_1fr_36px] gap-2 text-center text-[11px] font-bold uppercase tracking-[0.08em] text-ink-3">
                     <span>Set</span>
-                    <span>kg</span>
-                    <span>Reps</span>
+                    <span>{weightUnit()}</span>
+                    <span>{info?.timed ? "Secs" : "Reps"}</span>
                     <span />
                   </div>
                   {x.sets.map((s, j) => (
@@ -173,6 +176,7 @@ function Editor({ workout: w }: { workout: Workout }) {
                       key={j}
                       label={setLabel(x.sets, j)}
                       set={s}
+                      timed={info?.timed}
                       onType={() => edit((y) => editPlannedSet(y, i, j, { type: nextType(s) }))}
                       onKg={() => setPad({ ex: i, set: j, field: "kg" })}
                       onReps={() => setPad({ ex: i, set: j, field: "reps" })}
@@ -191,7 +195,7 @@ function Editor({ workout: w }: { workout: Workout }) {
                     onClick={() => setRangeFor(i)}
                     className="flex h-11 items-center justify-between rounded-xl bg-surface-2 px-3.5 text-sm"
                   >
-                    <span className="font-semibold">Reps per set</span>
+                    <span className="font-semibold">{info?.timed ? "Seconds" : "Reps"} per set</span>
                     <span className="font-display font-semibold tabular text-ink-2">{targetLabel(sharedRepTarget(x))}</span>
                   </button>
                   <button
@@ -258,7 +262,7 @@ function Editor({ workout: w }: { workout: Workout }) {
                         edit((y) => removeExercise(y, i));
                         setOpen(null);
                       }}
-                      className="h-10 px-2 text-sm font-semibold text-record-text"
+                      className="h-10 px-2 text-sm font-semibold text-danger"
                     >
                       Remove
                     </button>
@@ -308,19 +312,21 @@ function Editor({ workout: w }: { workout: Workout }) {
             pad.field === "kg"
               ? `Set ${setLabel(w.exercises[pad.ex].sets, pad.set)} · weight`
               : padSet.repsMax
-                ? `Set ${setLabel(w.exercises[pad.ex].sets, pad.set)} · reps from (up to ${padSet.repsMax})`
-                : `Set ${setLabel(w.exercises[pad.ex].sets, pad.set)} · reps`
+                ? `Set ${setLabel(w.exercises[pad.ex].sets, pad.set)} · ${padTimed ? "seconds" : "reps"} from (up to ${padSet.repsMax})`
+                : `Set ${setLabel(w.exercises[pad.ex].sets, pad.set)} · ${padTimed ? "seconds" : "reps"}`
           }
-          unit={pad.field === "kg" ? "kg" : "reps"}
-          initial={pad.field === "kg" ? kg(padSet.kg) : String(padSet.reps)}
-          options={pad.field === "kg" ? { decimals: 2, maxInt: 3, step: 2.5 } : { decimals: 0, maxInt: 3, step: 1 }}
+          unit={pad.field === "kg" ? weightUnit() : padTimed ? "s" : "reps"}
+          initial={pad.field === "kg" ? weightValue(padSet.kg) : String(padSet.reps)}
+          options={pad.field === "kg" ? { decimals: 2, maxInt: 3, step: padStep() } : { decimals: 0, maxInt: 3, step: 1 }}
           onClose={() => setPad(null)}
           onDone={(v) => {
             const target = pad;
             setPad(null);
             const n = Number.parseFloat(v) || 0;
             if (target.field === "kg") {
-              edit((y) => editPlannedSet(y, target.ex, target.set, { kg: n }));
+              const id = w.exercises[target.ex].exerciseId;
+              const kg = typedWeight(n, optionsFor(exercises?.get(id), notes?.get(id)), padSet.kg);
+              edit((y) => editPlannedSet(y, target.ex, target.set, { kg }));
             } else {
               const reps = Math.max(1, Math.round(n));
               edit((y) => {
@@ -336,29 +342,16 @@ function Editor({ workout: w }: { workout: Workout }) {
         {restFor !== null ? (
           <div className="flex flex-col gap-3">
             <h2 className="text-center text-[17px] font-bold">Rest between sets</h2>
-            <div className="grid grid-cols-4 gap-2">
-              {REST_CHOICES.map((sec) => {
-                const current = (w.exercises[restFor]?.restSeconds ?? w.restSeconds) === sec;
-                return (
-                  <button
-                    key={sec}
-                    type="button"
-                    aria-pressed={current}
-                    onClick={() => {
-                      const ex = restFor;
-                      setRestFor(null);
-                      edit((y) => setExerciseRest(y, ex, sec));
-                    }}
-                    className={clsx(
-                      "h-14 rounded-[14px] font-display text-[17px] font-semibold tabular",
-                      current ? "bg-accent text-accent-ink" : "bg-surface-2 text-ink",
-                    )}
-                  >
-                    {restLabel(sec)}
-                  </button>
-                );
-              })}
-            </div>
+            <ChoiceGrid
+              choices={REST_CHOICES}
+              value={w.exercises[restFor]?.restSeconds ?? w.restSeconds}
+              label={restLabel}
+              onPick={(sec) => {
+                const ex = restFor;
+                setRestFor(null);
+                edit((y) => setExerciseRest(y, ex, sec));
+              }}
+            />
           </div>
         ) : null}
       </Sheet>
@@ -403,7 +396,7 @@ function Editor({ workout: w }: { workout: Workout }) {
           onClose={() => setPicking(false)}
           onPick={(e) => {
             setPicking(false);
-            edit((y) => addExercise(y, e.id, completed ?? [], { findWeight: e.equipment !== "bodyweight" }));
+            edit((y) => addExercise(y, e.id, completed ?? [], { findWeight: e.equipment !== "bodyweight", timed: e.timed }));
             setOpen(w.exercises.length);
           }}
         />
@@ -426,6 +419,7 @@ function setLabel(sets: PlannedSet[], i: number): string {
 function PlannedSetRow({
   label,
   set,
+  timed,
   onType,
   onKg,
   onReps,
@@ -433,6 +427,7 @@ function PlannedSetRow({
 }: {
   label: string;
   set: PlannedSet;
+  timed?: boolean;
   onType: () => void;
   onKg: () => void;
   onReps: () => void;
@@ -453,10 +448,10 @@ function PlannedSetRow({
       >
         {label}
       </button>
-      <button type="button" onClick={onKg} aria-label={`Set ${label} weight ${kg(set.kg)} kilograms, edit`} className={cell}>
-        {kg(set.kg)}
+      <button type="button" onClick={onKg} aria-label={`Set ${label} weight ${weightValue(set.kg)} ${weightUnit()}, edit`} className={cell}>
+        {weightValue(set.kg)}
       </button>
-      <button type="button" onClick={onReps} aria-label={`Set ${label} ${repsLabel(set)} reps, edit`} className={cell}>
+      <button type="button" onClick={onReps} aria-label={`Set ${label} ${repsLabel(set)} ${timed ? "seconds" : "reps"}, edit`} className={cell}>
         {repsLabel(set)}
       </button>
       {onRemove ? (
@@ -496,42 +491,5 @@ function SmallButton({
     >
       {children}
     </button>
-  );
-}
-
-/** Full-screen exercise bank for adding an exercise to the workout. */
-function ExercisePicker({
-  inWorkout,
-  onClose,
-  onPick,
-}: {
-  inWorkout: Set<string>;
-  onClose: () => void;
-  onPick: (e: Exercise) => void;
-}) {
-  useEffect(() => {
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => {
-      document.body.style.overflow = prev;
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [onClose]);
-
-  return createPortal(
-    <div role="dialog" aria-modal="true" aria-label="Add exercise" className="fixed inset-0 z-50 overflow-y-auto bg-bg animate-fade">
-      <div className="mx-auto flex w-full max-w-md flex-col gap-4 px-5 pt-safe pb-[calc(40px+env(safe-area-inset-bottom))]">
-        <header className="flex items-center justify-between pt-2">
-          <h1 className="font-display text-[28px] font-semibold tracking-[-0.02em]">Add exercise</h1>
-          <button type="button" onClick={onClose} className="h-11 px-1 text-base font-semibold text-accent-text">
-            Cancel
-          </button>
-        </header>
-        <ExerciseBrowser onPick={onPick} picked={inWorkout} />
-      </div>
-    </div>,
-    document.body,
   );
 }
