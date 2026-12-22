@@ -1,4 +1,4 @@
-import type { Exercise, Session, SessionExercise, SessionSet, SetType, Workout } from "../data/types";
+import type { Exercise, PlannedSet, Session, SessionExercise, SessionSet, SetType, Workout } from "../data/types";
 import { calibrationStartKg, defaultStepKg } from "./calibrate";
 import { gearKg } from "./format";
 import { snapKg } from "./machineWeights";
@@ -10,19 +10,50 @@ export function workingSets(ex: SessionExercise): SessionSet[] {
   return ex.sets.filter((s) => s.done && s.type !== "warmup");
 }
 
+export type Performance = { ex: SessionExercise; at: number };
+
 /**
- * Most recent completed session (newest first list) that includes this exercise.
+ * The last time this exercise was really done (newest first list), with work sets.
  * Weight-finding runs are skipped: their light sets aren't a starting point.
  */
-export function lastPerformance(exerciseId: string, completedNewestFirst: Session[]): SessionExercise | undefined {
+export function lastPerformed(exerciseId: string, completedNewestFirst: Session[]): Performance | undefined {
   for (const s of completedNewestFirst) {
-    const ex = s.exercises.find((e) => e.exerciseId === exerciseId && !e.calibrating && e.sets.some((x) => x.done));
-    if (ex) return ex;
+    const ex = s.exercises.find((e) => e.exerciseId === exerciseId && !e.calibrating && workingSets(e).length > 0);
+    if (ex) return { ex, at: s.startedAt };
   }
   return undefined;
 }
 
-export type Performance = { ex: SessionExercise; at: number };
+export function lastPerformance(exerciseId: string, completedNewestFirst: Session[]): SessionExercise | undefined {
+  return lastPerformed(exerciseId, completedNewestFirst)?.ex;
+}
+
+/**
+ * The weight and reps each planned set starts from: what was done last time, or the
+ * plan where it was changed since then. Work sets follow work sets and warm-ups
+ * follow warm-ups, so light sets from finding the weight never stand in for real ones.
+ */
+export function startingSets(
+  planned: PlannedSet[],
+  last: Performance | undefined,
+): { kg: number; reps: number; prev?: SessionSet }[] {
+  const done = last?.ex.sets.filter((s) => s.done) ?? [];
+  const warmups = done.filter((s) => s.type === "warmup");
+  const work = done.filter((s) => s.type !== "warmup");
+  const newer = (at: number | undefined) => at !== undefined && !!last && at > last.at;
+  let w = 0;
+  let n = 0;
+  return planned.map((s) => {
+    const prev = s.type === "warmup" ? warmups[w++] : work[n++];
+    const newKg = newer(s.kgAt);
+    return {
+      kg: prev && !newKg ? prev.kg : s.kg,
+      // A new weight starts from the plan's reps too.
+      reps: prev && !newKg && !newer(s.repsAt) ? prev.reps : s.reps,
+      prev,
+    };
+  });
+}
 
 /** Every time this exercise was done (weight-finding runs included), newest first. */
 export function performances(exerciseId: string, completedNewestFirst: Session[]): Performance[] {
@@ -35,8 +66,8 @@ export function performances(exerciseId: string, completedNewestFirst: Session[]
 
 /**
  * Build a new in-progress session from a workout plan. Each set starts with
- * what was actually done last time in that position (so the user just ticks),
- * falling back to the plan. Last time's numbers are also kept for the
+ * what was actually done last time (so the user just ticks), falling back to
+ * the plan; see `startingSets`. Last time's numbers are also kept for the
  * "Previous" column.
  */
 export function createSessionFromWorkout(
@@ -48,9 +79,8 @@ export function createSessionFromWorkout(
   optionsFor: (exerciseId: string) => number[] | undefined = () => undefined,
 ): Session {
   const exercises: SessionExercise[] = workout.exercises.map((we, index) => {
-    const prev = lastPerformance(we.exerciseId, completedNewestFirst);
+    const last = lastPerformed(we.exerciseId, completedNewestFirst);
     const options = optionsFor(we.exerciseId);
-    const prevDone = prev?.sets.filter((s) => s.done) ?? [];
     const base: SessionExercise = {
       key: entryKey(id, index),
       exerciseId: we.exerciseId,
@@ -62,7 +92,7 @@ export function createSessionFromWorkout(
     if (we.needsWeight) {
       // Find the working weight: one light set at the bottom of the range, then more as needed.
       const planned = we.sets.find((s) => s.type !== "warmup") ?? we.sets[0];
-      const lastKg = prevDone.length ? Math.max(...prevDone.filter((x) => x.type !== "warmup").map((x) => x.kg), 0) : undefined;
+      const lastKg = last ? Math.max(...workingSets(last.ex).map((x) => x.kg)) : undefined;
       return {
         ...base,
         calibrating: true,
@@ -79,13 +109,14 @@ export function createSessionFromWorkout(
         ],
       };
     }
+    const start = startingSets(we.sets, last);
     return {
       ...base,
       sets: we.sets.map((planned, i) => {
-        const p = prevDone[i];
+        const { kg, reps, prev: p } = start[i];
         return {
-          kg: snapKg(p?.kg ?? planned.kg, options),
-          reps: p?.reps ?? planned.reps,
+          kg: snapKg(kg, options),
+          reps,
           type: planned.type ?? p?.type ?? "normal",
           done: false,
           prevKg: p?.kg,
@@ -143,7 +174,7 @@ function mapSet(
   };
 }
 
-/** Tick or un-tick a set. Ticking starts the rest timer (not before a drop set). */
+/** Tick or un-tick a set. Ticking starts the rest timer (not before a drop set); undoing the last tick stops it. */
 export function toggleSet(s: Session, exIndex: number, setIndex: number, now: number): Session {
   const ex = s.exercises[exIndex];
   const set = ex?.sets[setIndex];
@@ -158,6 +189,8 @@ export function toggleSet(s: Session, exIndex: number, setIndex: number, now: nu
       const ms = ex.restSeconds * 1000;
       next = { ...next, restEndsAt: now + ms, restTotalMs: ms };
     }
+  } else if (!s.exercises.some((x) => x.sets.some((y) => y.done && y !== set && (y.doneAt ?? 0) > (set.doneAt ?? 0)))) {
+    next = { ...next, restEndsAt: null };
   }
   return next;
 }
@@ -343,6 +376,24 @@ export function removeEntry(s: Session, exIndex: number): Session {
 
 /* ---------- fixing a finished workout ---------- */
 
+/**
+ * An exercise left while finding its weight counts as really done once real sets are
+ * added to it afterwards. Returns the fixed workout and the weight each one was done at.
+ */
+export function settleCalibration(s: Session): { session: Session; found: { exerciseId: string; kg: number }[] } {
+  const found: { exerciseId: string; kg: number }[] = [];
+  const exercises = s.exercises.map((ex) => {
+    const work = workingSets(ex);
+    if (!ex.calibrating || !work.length) return ex;
+    const next = { ...ex, foundKg: Math.max(...work.map((x) => x.kg)) };
+    delete next.calibrating;
+    delete next.plannedSets;
+    found.push({ exerciseId: ex.exerciseId, kg: next.foundKg });
+    return next;
+  });
+  return { session: found.length ? { ...s, exercises } : s, found };
+}
+
 /** Change just this set (unlike `editSet`, the other sets stay as they are). */
 export function fixSet(
   s: Session,
@@ -468,14 +519,16 @@ export function compareWith(s: Session, previous: Session | undefined): Comparis
  */
 export function nextWorkout(workouts: Workout[], completedNewestFirst: Session[]): Workout | undefined {
   const sorted = [...workouts].sort((a, b) => a.order - b.order);
-  if (sorted.length === 0) return undefined;
+  // A workout without exercises can't be done, so it never comes up.
+  const ready = (w: Workout) => w.exercises.length > 0;
   const lastWithPlan = completedNewestFirst.find((s) => s.workoutId && sorted.some((w) => w.id === s.workoutId));
-  if (!lastWithPlan) return sorted[0];
-  const added = sorted.find((w) => w.programId && w.createdAt > lastWithPlan.startedAt);
+  if (!lastWithPlan) return sorted.find(ready);
+  const added = sorted.find((w) => ready(w) && w.programId && w.createdAt > lastWithPlan.startedAt);
   if (added) return added;
   const last = sorted.find((w) => w.id === lastWithPlan.workoutId)!;
   const group = sorted.filter((w) => w.programId === last.programId);
-  return group[(group.indexOf(last) + 1) % group.length];
+  const at = group.indexOf(last) + 1;
+  return [...group.slice(at), ...group.slice(0, at)].find(ready) ?? sorted.find(ready);
 }
 
 /** The week containing `now`, starting on `firstDay` (0 Sunday, 1 Monday), as local midnights. */

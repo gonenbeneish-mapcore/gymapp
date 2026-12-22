@@ -7,7 +7,7 @@ import { adviceText, type AdviceText } from "../domain/coachText";
 import { saveFeedback } from "../data/sessions";
 import { compareWith, doneSetCount, findRecords, performances, volume } from "../domain/session";
 import { FEEL_LABELS } from "../domain/labels";
-import { clock, thousands, toUnit, weight, weightUnit, weightValue } from "../domain/format";
+import { clock, thousands, setText, toUnit, weight, weightUnit } from "../domain/format";
 import { Button } from "../ui/Button";
 import { CheckIcon, TrophyIcon } from "../ui/icons";
 
@@ -55,10 +55,20 @@ export function SummaryPage() {
   if (!session.endedAt) return <Navigate to="/session" replace />;
 
   const name = (exId: string) => exercises.get(exId)?.name ?? exId;
+  const timed = (exId: string) => exercises.get(exId)?.timed;
   const vol = volume(session);
   const volDelta = data.lastSameVolume != null ? vol - data.lastSameVolume : undefined;
   const feelValue = feel ?? session.feel;
   const notesValue = notes ?? session.notes ?? "";
+  // Saved as it's entered, so leaving without the button loses nothing.
+  function onFeel(value: number) {
+    setFeel(value);
+    void saveFeedback(session!.id, value, notesValue);
+  }
+  function onNotes(text: string) {
+    setNotes(text);
+    void saveFeedback(session!.id, feelValue, text);
+  }
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-md flex-col gap-5 px-5 pb-[calc(120px+env(safe-area-inset-bottom))] pt-safe">
@@ -89,11 +99,12 @@ export function SummaryPage() {
               <div className="min-w-0 flex-1">
                 <div className="font-bold">{name(r.exerciseId)}</div>
                 <div className="mt-0.5 text-[13px] font-semibold opacity-70">
-                  {r.kind === "heaviest" ? "Heaviest set" : `Most reps at ${weight(r.kg)}`} · was {weightValue(r.previous.kg)} × {r.previous.reps}
+                  {r.kind === "heaviest" ? "Heaviest set" : `${timed(r.exerciseId) ? "Longest" : "Most reps"}${r.kg ? ` at ${weight(r.kg)}` : ""}`} · was{" "}
+                  {setText(r.previous, timed(r.exerciseId))}
                 </div>
               </div>
               <div className="font-display text-2xl font-semibold tabular">
-                {weightValue(r.kg)} × {r.reps}
+                {setText(r, timed(r.exerciseId))}
               </div>
             </div>
           ))}
@@ -120,7 +131,7 @@ export function SummaryPage() {
               <div key={c.exerciseId} className="flex items-center gap-3 px-4 py-[11px]">
                 <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{name(c.exerciseId)}</span>
                 <span className="text-sm text-ink-2 tabular">
-                  {weightValue(c.kg)} × {c.reps}
+                  {setText(c, timed(c.exerciseId))}
                 </span>
                 <TrendMark trend={c.trend} />
               </div>
@@ -163,7 +174,7 @@ export function SummaryPage() {
                 key={label}
                 type="button"
                 aria-pressed={on}
-                onClick={() => setFeel(i + 1)}
+                onClick={() => onFeel(i + 1)}
                 className={clsx("h-12 rounded-full text-[13px]", on ? "bg-ink font-bold text-bg" : "bg-surface font-semibold text-ink-2")}
               >
                 {label}
@@ -178,7 +189,7 @@ export function SummaryPage() {
           id="notes"
           rows={2}
           value={notesValue}
-          onChange={(e) => setNotes(e.target.value)}
+          onChange={(e) => onNotes(e.target.value)}
           placeholder="Machine was taken, did incline first…"
           className="resize-none rounded-[14px] bg-surface px-3.5 py-3 text-ink outline-none placeholder:text-ink-3"
         />

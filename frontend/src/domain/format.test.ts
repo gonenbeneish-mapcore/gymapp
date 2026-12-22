@@ -27,6 +27,13 @@ describe("weights in pounds", () => {
     expect(typedWeight(30, stack)).toBe(14);
   });
 
+  it("keeps the exact weight when nothing was changed", () => {
+    setWeightUnit("lb");
+    expect(weightValue(45)).toBe("100");
+    expect(typedWeight(100, undefined, 45)).toBe(45);
+    expect(typedWeight(105, undefined, 45)).toBe(fromUnit(105));
+  });
+
   it("moves jumps to 5 lb and doesn't drift over many steps", () => {
     setWeightUnit("lb");
     const step = gearKg(2.5);

@@ -66,12 +66,19 @@ export function totalWeight(kg: number): string {
 }
 
 /**
- * A weight typed by the user, in kg. When it reads the same as one of the
- * machine's settings, it is that setting.
+ * A weight typed by the user, in kg. When it reads the same as `current` (nothing
+ * was changed) or as one of the machine's settings, it is exactly that weight.
  */
-export function typedWeight(value: number, options?: number[]): number {
-  const same = options?.find((o) => Number(weightValue(o)) === value);
-  return same ?? fromUnit(value);
+export function typedWeight(value: number, options?: number[], current?: number): number {
+  const reads = (kg: number) => Number(weightValue(kg)) === value;
+  if (current !== undefined && reads(current)) return current;
+  return options?.find(reads) ?? fromUnit(value);
+}
+
+/** One set in words: "40 kg × 10", "10 reps", and for timed exercises "45 s" or "10 kg · 45 s". */
+export function setText(set: { kg: number; reps: number }, timed?: boolean): string {
+  if (timed) return `${set.kg ? `${weight(set.kg)} · ` : ""}${set.reps} s`;
+  return set.kg ? `${weight(set.kg)} × ${set.reps}` : `${set.reps} reps`;
 }
 
 /** The +/− step on the number pad for a lifted weight, in the unit in use. */
@@ -82,6 +89,16 @@ export function padStep(): number {
 /** Clean up a calculated weight: to 10 g, or in pounds to the nearest half pound so steps don't drift. */
 export function tidyKg(kg: number): number {
   return unit === "lb" ? fromUnit(Math.round(toUnit(kg) * 2) / 2) : Math.round(kg * 100) / 100;
+}
+
+/**
+ * A step saved to 10 g, without the rounding: in pounds 2.27 kg is 5 lb exactly.
+ * Use it before multiplying a step, or the error adds up.
+ */
+export function exactKg(kg: number): number {
+  if (unit === "kg") return kg;
+  const exact = (Math.round(toUnit(kg) * 2) / 2) * KG_PER_LB;
+  return Math.abs(exact - kg) < 0.006 ? exact : kg;
 }
 
 /** A jump or starting weight given in kg, moved to the nearest 5 lb when using pounds. */

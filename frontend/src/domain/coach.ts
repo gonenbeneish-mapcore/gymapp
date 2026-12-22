@@ -1,6 +1,6 @@
 import type { Exercise, ExerciseNote, SessionExercise, SessionSet } from "../data/types";
 import { nextWeight, type NextWeight, type WeightSteps } from "./progression";
-import { gearKg, tidyKg } from "./format";
+import { exactKg, gearKg, tidyKg } from "./format";
 import { settingAtMost, stackFor, weightOptions } from "./machineWeights";
 import type { Performance } from "./session";
 
@@ -38,24 +38,36 @@ export function targetOf(ex: SessionExercise): Target | null {
   return { lo, hi: hi > lo ? hi : undefined, rirMin: ex.targetRir?.min, rirMax: ex.targetRir?.max };
 }
 
+const topKg = (ex: SessionExercise) => Math.max(0, ...ex.sets.filter(isWork).map((s) => s.kg));
+
 /** Best estimated one-rep max of the work sets (reps for bodyweight), to tell progress from a stall. */
 function score(ex: SessionExercise): number {
   const work = ex.sets.filter(isWork);
   return Math.max(0, ...work.map((s) => (s.kg > 0 ? s.kg * (1 + s.reps / 30) : s.reps)));
 }
 
+/** Better than before: a stronger best set, or more reps in all at the same weight. */
+function beats(a: SessionExercise, b: SessionExercise): boolean {
+  if (score(a) > score(b) + 0.01) return true;
+  const reps = (ex: SessionExercise) => ex.sets.filter(isWork).reduce((n, s) => n + s.reps, 0);
+  return Math.abs(topKg(a) - topKg(b)) < 0.01 && reps(a) > reps(b);
+}
+
 /**
  * The date progress stopped: there's a workout at least 13 days before the latest,
  * at least two since then, and none of those beat it. Undefined when still moving.
+ * Going lighter starts the count again, so there's time to build back up.
  */
-export function stalledSince(real: Performance[]): number | undefined {
+export function stalledSince(all: Performance[]): number | undefined {
+  const dropped = all.findIndex((p, i) => i + 1 < all.length && topKg(p.ex) < topKg(all[i + 1].ex) - 0.01);
+  const real = dropped === -1 ? all : all.slice(0, dropped + 1);
   if (!real.length) return undefined;
   const latest = real[0].at;
   const baseIdx = real.findIndex((p) => latest - p.at >= 13 * DAY);
   if (baseIdx < 2) return undefined;
-  const base = score(real[baseIdx].ex);
-  if (real.slice(0, baseIdx).some((p) => score(p.ex) > base + 0.01)) return undefined;
-  return real[baseIdx].at;
+  const base = real[baseIdx];
+  if (real.slice(0, baseIdx).some((p) => beats(p.ex, base.ex))) return undefined;
+  return base.at;
 }
 
 const roundDown = (kg: number, step: number) => Math.floor(kg / step + 1e-9) * step;
@@ -86,13 +98,15 @@ export function advise(
   if (todayKg !== undefined && todayKg > lastKg) return null;
   const bodyweight = steps.equipment === "bodyweight" || lastKg <= 0;
 
-  const since = stalledSince(real);
+  // Filling the range is progress, however long it took.
+  const topped = last.every((s) => s.reps >= hi);
+  const since = topped ? undefined : stalledSince(real);
   if (since !== undefined && !bodyweight) {
     const step = steps.stepKg ?? steps.plateKg ?? gearKg(2.5);
     const options = weightOptions(steps.weights, steps.addOnKg);
     let lighterKg = options
       ? (settingAtMost(lastKg * 0.9, options) ?? settingAtMost(lastKg - 0.01, options) ?? 0)
-      : roundDown(lastKg * 0.9, step);
+      : roundDown(lastKg * 0.9, exactKg(step));
     if (lighterKg >= lastKg) lighterKg = lastKg - step;
     if (lighterKg > 0) return { kind: "stalled", kg: lastKg, lighterKg: options ? lighterKg : tidyKg(lighterKg), since };
   }
@@ -108,7 +122,7 @@ export function advise(
     return { kind: "hold", kg: lastKg, rir, target: { min: target.rirMin, max: target.rirMax ?? target.rirMin } };
   }
 
-  if (last.every((s) => s.reps >= hi)) {
+  if (topped) {
     if (bodyweight) return { kind: "bodyweight-top", topReps: hi };
     const next = nextWeight(lastKg, steps);
     if (!next) return null;

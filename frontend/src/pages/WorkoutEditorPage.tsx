@@ -85,6 +85,7 @@ function Editor({ workout: w }: { workout: Workout }) {
 
   const sets = totalSets(w);
   const padSet = pad ? w.exercises[pad.ex]?.sets[pad.set] : undefined;
+  const padTimed = pad ? exercises?.get(w.exercises[pad.ex]?.exerciseId)?.timed : undefined;
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-col gap-4 px-4 pt-safe pb-[calc(110px+env(safe-area-inset-bottom))]">
@@ -156,7 +157,7 @@ function Editor({ workout: w }: { workout: Workout }) {
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-base font-semibold">{info?.name ?? x.exerciseId}</span>
                   <span className="mt-0.5 block text-[13px] text-ink-3 tabular">
-                    {exerciseSummary(x)} · rest {restLabel(rest)}
+                    {exerciseSummary(x, info?.timed)} · rest {restLabel(rest)}
                   </span>
                 </span>
                 <ChevronDownIcon size={18} className={clsx("shrink-0 text-ink-3 transition-transform", isOpen && "rotate-180")} />
@@ -167,7 +168,7 @@ function Editor({ workout: w }: { workout: Workout }) {
                   <div className="grid grid-cols-[44px_1fr_1fr_36px] gap-2 text-center text-[11px] font-bold uppercase tracking-[0.08em] text-ink-3">
                     <span>Set</span>
                     <span>{weightUnit()}</span>
-                    <span>Reps</span>
+                    <span>{info?.timed ? "Secs" : "Reps"}</span>
                     <span />
                   </div>
                   {x.sets.map((s, j) => (
@@ -175,6 +176,7 @@ function Editor({ workout: w }: { workout: Workout }) {
                       key={j}
                       label={setLabel(x.sets, j)}
                       set={s}
+                      timed={info?.timed}
                       onType={() => edit((y) => editPlannedSet(y, i, j, { type: nextType(s) }))}
                       onKg={() => setPad({ ex: i, set: j, field: "kg" })}
                       onReps={() => setPad({ ex: i, set: j, field: "reps" })}
@@ -193,7 +195,7 @@ function Editor({ workout: w }: { workout: Workout }) {
                     onClick={() => setRangeFor(i)}
                     className="flex h-11 items-center justify-between rounded-xl bg-surface-2 px-3.5 text-sm"
                   >
-                    <span className="font-semibold">Reps per set</span>
+                    <span className="font-semibold">{info?.timed ? "Seconds" : "Reps"} per set</span>
                     <span className="font-display font-semibold tabular text-ink-2">{targetLabel(sharedRepTarget(x))}</span>
                   </button>
                   <button
@@ -310,10 +312,10 @@ function Editor({ workout: w }: { workout: Workout }) {
             pad.field === "kg"
               ? `Set ${setLabel(w.exercises[pad.ex].sets, pad.set)} · weight`
               : padSet.repsMax
-                ? `Set ${setLabel(w.exercises[pad.ex].sets, pad.set)} · reps from (up to ${padSet.repsMax})`
-                : `Set ${setLabel(w.exercises[pad.ex].sets, pad.set)} · reps`
+                ? `Set ${setLabel(w.exercises[pad.ex].sets, pad.set)} · ${padTimed ? "seconds" : "reps"} from (up to ${padSet.repsMax})`
+                : `Set ${setLabel(w.exercises[pad.ex].sets, pad.set)} · ${padTimed ? "seconds" : "reps"}`
           }
-          unit={pad.field === "kg" ? weightUnit() : "reps"}
+          unit={pad.field === "kg" ? weightUnit() : padTimed ? "s" : "reps"}
           initial={pad.field === "kg" ? weightValue(padSet.kg) : String(padSet.reps)}
           options={pad.field === "kg" ? { decimals: 2, maxInt: 3, step: padStep() } : { decimals: 0, maxInt: 3, step: 1 }}
           onClose={() => setPad(null)}
@@ -323,7 +325,7 @@ function Editor({ workout: w }: { workout: Workout }) {
             const n = Number.parseFloat(v) || 0;
             if (target.field === "kg") {
               const id = w.exercises[target.ex].exerciseId;
-              const kg = typedWeight(n, optionsFor(exercises?.get(id), notes?.get(id)));
+              const kg = typedWeight(n, optionsFor(exercises?.get(id), notes?.get(id)), padSet.kg);
               edit((y) => editPlannedSet(y, target.ex, target.set, { kg }));
             } else {
               const reps = Math.max(1, Math.round(n));
@@ -394,7 +396,7 @@ function Editor({ workout: w }: { workout: Workout }) {
           onClose={() => setPicking(false)}
           onPick={(e) => {
             setPicking(false);
-            edit((y) => addExercise(y, e.id, completed ?? [], { findWeight: e.equipment !== "bodyweight" }));
+            edit((y) => addExercise(y, e.id, completed ?? [], { findWeight: e.equipment !== "bodyweight", timed: e.timed }));
             setOpen(w.exercises.length);
           }}
         />
@@ -417,6 +419,7 @@ function setLabel(sets: PlannedSet[], i: number): string {
 function PlannedSetRow({
   label,
   set,
+  timed,
   onType,
   onKg,
   onReps,
@@ -424,6 +427,7 @@ function PlannedSetRow({
 }: {
   label: string;
   set: PlannedSet;
+  timed?: boolean;
   onType: () => void;
   onKg: () => void;
   onReps: () => void;
@@ -447,7 +451,7 @@ function PlannedSetRow({
       <button type="button" onClick={onKg} aria-label={`Set ${label} weight ${weightValue(set.kg)} ${weightUnit()}, edit`} className={cell}>
         {weightValue(set.kg)}
       </button>
-      <button type="button" onClick={onReps} aria-label={`Set ${label} ${repsLabel(set)} reps, edit`} className={cell}>
+      <button type="button" onClick={onReps} aria-label={`Set ${label} ${repsLabel(set)} ${timed ? "seconds" : "reps"}, edit`} className={cell}>
         {repsLabel(set)}
       </button>
       {onRemove ? (

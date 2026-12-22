@@ -314,7 +314,7 @@ export function TrainPage() {
               {preview.exercises.map((x, i) => (
                 <li key={i} className="flex items-center justify-between gap-3 px-4 py-3">
                   <span className="font-semibold">{exercises.get(x.exerciseId)?.name ?? x.exerciseId}</span>
-                  <span className="text-right text-sm text-ink-2 tabular">{exerciseSummary(x)}</span>
+                  <span className="text-right text-sm text-ink-2 tabular">{exerciseSummary(x, exercises?.get(x.exerciseId)?.timed)}</span>
                 </li>
               ))}
             </ol>

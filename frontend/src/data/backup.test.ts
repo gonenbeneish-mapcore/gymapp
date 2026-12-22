@@ -116,17 +116,18 @@ describe("measurements in backups", () => {
     expect((await b.meta.get("profile"))?.value).toEqual({ heightCm: 180, goalKg: 78 });
   });
 
-  it("restores a backup made before measurements existed", async () => {
+  it("keeps measurements when the backup was made before the app had them", async () => {
     const text = JSON.stringify({ format: "gymapp-backup", version: 1, exportedAt: 1, data: { workouts: [], sessions: [], exerciseNotes: [], customExercises: [] } });
     const parsed = parseBackup(text);
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
+    expect(summarize(parsed.backup).measurements).toBeUndefined();
     const b = await freshDb();
     await b.measurements.add({ id: "x", kind: "weight", value: 80, at: 1 });
     await b.meta.put({ key: "profile", value: { heightCm: 170 } });
     await restoreBackup(parsed.backup, b);
-    expect(await b.measurements.count()).toBe(0);
-    expect(await b.meta.get("profile")).toBeUndefined();
+    expect(await b.measurements.count()).toBe(1);
+    expect((await b.meta.get("profile"))?.value).toEqual({ heightCm: 170 });
   });
 });
 

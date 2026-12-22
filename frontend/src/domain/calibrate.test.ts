@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { fromUnit, gearKg, setWeightUnit, weightValue } from "./format";
 import type { Session, SessionSet } from "../data/types";
 import { answerCalibration, awaitingCalibrationAnswer, calibrationNext, calibrationStartKg, startFindingWeight } from "./calibrate";
 
@@ -28,6 +29,20 @@ describe("calibrationNext", () => {
   it("drops about 20% when the first set is already too heavy", () => {
     expect(calibrationNext([], 50, "heavy", 5)).toEqual({ next: 40 });
     expect(calibrationNext([], 5, "heavy", 5)).toEqual({ found: 5 });
+  });
+});
+
+describe("calibrationNext in pounds", () => {
+  afterEach(() => setWeightUnit("kg"));
+  it("tries the weight in between, and never the same one twice", () => {
+    setWeightUnit("lb");
+    const step = gearKg(2);
+    const answered = (lb: number, rir: number) => ({ kg: fromUnit(lb), reps: 8, type: "warmup" as const, done: true, rir });
+    for (let lb = 10; lb <= 300; lb += 5) {
+      expect(calibrationNext([answered(lb + 5, 1)], fromUnit(lb), "light", step)).toEqual({ found: fromUnit(lb) });
+      const between = calibrationNext([answered(lb, 5)], fromUnit(lb + 10), "heavy", step);
+      expect("next" in between && weightValue(between.next)).toBe(String(lb + 5));
+    }
   });
 });
 

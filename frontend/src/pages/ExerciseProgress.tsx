@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import type { Session } from "../data/types";
 import { exerciseProgress, type ProgressPoint } from "../domain/history";
 import { exerciseHistory, type SetRef } from "../domain/exerciseStats";
-import { num, shortDate, thousands, toUnit, weight, weightUnit, weightValue } from "../domain/format";
+import { num, setText, shortDate, thousands, toUnit, weightUnit, weightValue } from "../domain/format";
 import { Segmented } from "../ui/controls";
 import { ChevronRightIcon } from "../ui/icons";
 
@@ -45,8 +45,8 @@ export function ExerciseProgress({ exerciseId, completed, timed }: { exerciseId:
         <>
           <div className="grid grid-cols-3 gap-3">
             <Stat label="Workouts" value={String(summary.times)} />
-            <Stat label={`Last · ${shortDate(summary.last.at)}`} value={setText(summary.last, timed)} />
-            <Stat label={`Best · ${shortDate(summary.best.at)}`} value={setText(summary.best, timed)} accent />
+            <Stat label={`Last · ${shortDate(summary.last.at)}`} value={shortSet(summary.last, timed)} />
+            <Stat label={`Best · ${shortDate(summary.best.at)}`} value={shortSet(summary.best, timed)} accent />
           </div>
           {points.length >= 2 ? (
             <>
@@ -72,8 +72,8 @@ export function ExerciseProgress({ exerciseId, completed, timed }: { exerciseId:
   );
 }
 
-function setText(s: SetRef, timed?: boolean) {
-  if (timed) return s.kg ? `${weight(s.kg)} · ${s.reps}s` : `${s.reps}s`;
+function shortSet(s: SetRef, timed?: boolean) {
+  if (timed) return setText(s, true);
   return s.kg ? `${weightValue(s.kg)} × ${s.reps}` : `${s.reps} reps`;
 }
 
@@ -168,7 +168,7 @@ function Recent({ points, timed }: { points: ProgressPoint[]; timed?: boolean })
             <Link to={`/history/${p.sessionId}`} className="flex min-h-[48px] items-center gap-3 py-2 text-[15px] text-ink">
               <span className="flex-1">{shortDate(p.at)}</span>
               <span className="tabular text-ink-2">
-                {setText({ kg: p.topKg, reps: p.topReps, at: p.at }, timed)}
+                {shortSet({ kg: p.topKg, reps: p.topReps, at: p.at }, timed)}
               </span>
               <ChevronRightIcon size={14} className="shrink-0 text-ink-3" />
             </Link>

@@ -95,8 +95,8 @@ describe("workout edits", () => {
   });
 
   it("edits one set, renames and sets rest", () => {
-    let w = editPlannedSet(base(), 0, 1, { kg: 47.5, type: "drop" });
-    expect(w.exercises[0].sets[1]).toEqual({ kg: 47.5, reps: 10, type: "drop" });
+    let w = editPlannedSet(base(), 0, 1, { kg: 47.5, type: "drop" }, 7);
+    expect(w.exercises[0].sets[1]).toEqual({ kg: 47.5, reps: 10, type: "drop", kgAt: 7 });
     expect(w.exercises[0].sets[0]).toEqual({ kg: 45, reps: 10 });
     w = setExerciseRest(renameWorkout(w, "Chest"), 0, 120);
     expect(w.name).toBe("Chest");
@@ -109,6 +109,8 @@ describe("labels", () => {
   it("summarises an exercise's sets", () => {
     expect(exerciseSummary({ exerciseId: "x", sets: [{ kg: 30, reps: 12 }, { kg: 30, reps: 12 }] })).toBe("2 × 12 · 30 kg");
     expect(exerciseSummary({ exerciseId: "x", sets: [{ kg: 0, reps: 45 }] })).toBe("1 × 45");
+    expect(exerciseSummary({ exerciseId: "x", sets: [{ kg: 0, reps: 45 }] }, true)).toBe("1 × 45 s");
+    expect(addExercise({ ...base(), exercises: [] }, "plank", [], { timed: true }).exercises[0].sets[0].reps).toBe(30);
     expect(
       exerciseSummary({ exerciseId: "x", sets: [{ kg: 45, reps: 10 }, { kg: 47.5, reps: 8 }] }),
     ).toBe("2 sets · 8–10 reps · 45–47.5 kg");
@@ -123,14 +125,14 @@ describe("labels", () => {
 
 describe("rep ranges", () => {
   it("sets a range on work sets only and can go back to a fixed number", () => {
-    let w = editPlannedSet(base(), 0, 0, { type: "warmup", reps: 15 });
-    w = setRepRange(w, 0, 8, 12);
+    let w = editPlannedSet(base(), 0, 0, { type: "warmup", reps: 15 }, 1);
+    w = setRepRange(w, 0, 8, 12, 2);
     expect(w.exercises[0].sets).toEqual([
-      { kg: 45, reps: 15, type: "warmup" },
-      { kg: 45, reps: 8, repsMax: 12 },
+      { kg: 45, reps: 15, type: "warmup", repsAt: 1 },
+      { kg: 45, reps: 8, repsMax: 12, repsAt: 2 },
     ]);
-    w = setRepRange(w, 0, 10);
-    expect(w.exercises[0].sets[1]).toEqual({ kg: 45, reps: 10 });
+    w = setRepRange(w, 0, 10, undefined, 3);
+    expect(w.exercises[0].sets[1]).toEqual({ kg: 45, reps: 10, repsAt: 3 });
     expect(setRepRange(base(), 1, 12, 12).exercises[1].sets[0]).toEqual({ kg: 35, reps: 12 });
   });
 

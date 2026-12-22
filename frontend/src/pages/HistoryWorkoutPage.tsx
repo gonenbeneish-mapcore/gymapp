@@ -7,7 +7,7 @@ import type { Exercise, SessionExercise, SessionSet } from "../data/types";
 import { duration } from "../domain/history";
 import { doneSetCount, findRecords, volume } from "../domain/session";
 import { FEEL_LABELS, SET_TYPE_LABEL, SET_TYPE_MARK } from "../domain/labels";
-import { minutes, thousands, toUnit, weight, weightUnit } from "../domain/format";
+import { minutes, setText, thousands, toUnit, weight, weightUnit } from "../domain/format";
 import { Button } from "../ui/Button";
 import { HistoryEditor } from "./HistoryEditor";
 import { Sheet } from "../ui/Sheet";
@@ -196,7 +196,7 @@ function ExerciseBlock({
       {record ? (
         <p className="flex items-center gap-1.5 text-[13px] font-semibold text-record-text">
           <TrophyIcon size={14} />
-          {record === "heaviest" ? "Heaviest set yet" : "Most reps yet at this weight"}
+          {record === "heaviest" ? "Heaviest set yet" : `${info?.timed ? "Longest" : "Most reps"} yet${done.some((s) => s.kg) ? " at this weight" : ""}`}
         </p>
       ) : null}
       <ol className="mt-1 border-y border-divider [&>*+*]:border-t [&>*+*]:border-divider">
@@ -209,11 +209,6 @@ function ExerciseBlock({
 }
 
 function SetRow({ set, label, timed }: { set: SessionSet; label: string; timed?: boolean }) {
-  const what = timed
-    ? `${set.kg ? `${weight(set.kg)} · ` : ""}${set.reps} s`
-    : set.kg
-      ? `${weight(set.kg)} × ${set.reps}`
-      : `${set.reps} reps`;
   return (
     <li className="flex items-center gap-3 py-2.5 text-[15px]">
       <span
@@ -222,7 +217,7 @@ function SetRow({ set, label, timed }: { set: SessionSet; label: string; timed?:
       >
         {label}
       </span>
-      <span className={clsx("flex-1 tabular", set.type === "warmup" && "text-ink-3")}>{what}</span>
+      <span className={clsx("flex-1 tabular", set.type === "warmup" && "text-ink-3")}>{setText(set, timed)}</span>
       {set.rir != null ? (
         <span className="text-[13px] text-ink-3">
           {set.rir === 0 ? "no reps left" : `${set.rir}${set.rir >= 4 ? "+" : ""} ${set.rir === 1 ? "rep" : "reps"} left`}

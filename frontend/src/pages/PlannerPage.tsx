@@ -6,7 +6,9 @@ import { applyPlan } from "../data/workouts";
 import type { Exercise } from "../data/types";
 import { optionsFor } from "../domain/machineWeights";
 import { buildPrompt, parsePlan, planChanges, type Plan, type PlanLine, type WorkoutChange } from "../domain/planner";
+import { useHoldReload } from "../lib/reloadGuard";
 import { saveTextFile } from "../lib/saveFile";
+import { getDefaultRest } from "../lib/workoutPrefs";
 import { Button } from "../ui/Button";
 import { Switch } from "../ui/controls";
 import { ChevronLeftIcon } from "../ui/icons";
@@ -28,15 +30,25 @@ export function PlannerPage() {
   const [answer, setAnswer] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [plan, setPlan] = useState<Plan | null>(null);
+  const [reviewedAt, setReviewedAt] = useState(0);
   const [skipped, setSkipped] = useState<Set<number>>(new Set());
   const [saving, setSaving] = useState(false);
+
+  useHoldReload(!!goal || !!answer);
 
   const changes = useMemo(
     () =>
       plan && workouts && completed && exercises && notes
-        ? planChanges(plan, { workouts, completed, exercises, optionsFor: (id) => optionsFor(exercises.get(id), notes.get(id)) })
+        ? planChanges(plan, {
+            workouts,
+            completed,
+            exercises,
+            optionsFor: (id) => optionsFor(exercises.get(id), notes.get(id)),
+            defaultRest: getDefaultRest(),
+            now: reviewedAt,
+          })
         : null,
-    [plan, workouts, completed, exercises, notes],
+    [plan, reviewedAt, workouts, completed, exercises, notes],
   );
 
   if (!workouts || !completed || !exercises || !notes) return <div className="min-h-dvh bg-bg" aria-busy="true" />;
@@ -66,6 +78,7 @@ export function PlannerPage() {
     setError(r.ok ? null : r.error);
     if (!r.ok) return;
     setSkipped(new Set());
+    setReviewedAt(Date.now());
     setPlan(r.plan);
     window.scrollTo(0, 0);
   }

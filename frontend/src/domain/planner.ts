@@ -1,9 +1,9 @@
 import { z } from "zod";
 import type { Exercise, PlannedSet, Session, Workout, WorkoutExercise } from "../data/types";
 import { exerciseMeta } from "./exerciseSearch";
-import { tidyKg, weightUnit } from "./format";
+import { exactKg, gearKg, tidyKg, weightUnit } from "./format";
 import { snapKg } from "./machineWeights";
-import { doneSetCount, lastPerformance } from "./session";
+import { doneSetCount, lastPerformance, lastPerformed, startingSets } from "./session";
 import { exerciseSummary, restLabel } from "./workout";
 
 /**
@@ -62,6 +62,16 @@ export type Plan = z.infer<typeof planSchema>;
 
 function planReps(s: PlannedSet): number | [number, number] {
   return s.repsMax && s.repsMax > s.reps ? [s.reps, s.repsMax] : s.reps;
+}
+
+/**
+ * A saved exercise with the weights the next workout really starts from. Plans keep
+ * the weight they were made with, so after some workouts the saved one is out of date.
+ */
+function upToDate(x: WorkoutExercise, completed: Session[]): WorkoutExercise {
+  if (x.needsWeight) return x;
+  const start = startingSets(x.sets, lastPerformed(x.exerciseId, completed));
+  return { ...x, sets: x.sets.map((s, i) => ({ ...s, kg: start[i].kg })) };
 }
 
 /** A saved exercise in the plan file's format, as short as it can be. */
@@ -137,7 +147,7 @@ export function buildPrompt({
     workouts: workouts.map((w) => ({
       id: w.id,
       name: w.name,
-      exercises: w.exercises.filter((x) => x.sets.length).map((x) => toPlanExercise(x, w.restSeconds)),
+      exercises: w.exercises.filter((x) => x.sets.length).map((x) => toPlanExercise(upToDate(x, completed), w.restSeconds)),
     })),
   };
   return `# Help me plan my gym workouts
@@ -254,6 +264,9 @@ export type PlanContext = {
   exercises: Map<string, Exercise>;
   /** The machine's real settings, when known: planned weights land on them. */
   optionsFor: (exerciseId: string) => number[] | undefined;
+  /** Rest between sets that a new workout gets. */
+  defaultRest: number;
+  now: number;
 };
 
 export type PlanLine = {
@@ -276,6 +289,11 @@ export type WorkoutChange = {
   reordered: boolean;
 };
 
+function half(kg: number, stepKg = 2.5): number {
+  const step = exactKg(gearKg(stepKg));
+  return kg > 0 ? tidyKg(Math.max(1, Math.round(kg / 2 / step)) * step) : 0;
+}
+
 function toWorkoutExercise(x: PlanExercise, old: WorkoutExercise | undefined, defaultRest: number, ctx: PlanContext): WorkoutExercise {
   const info = ctx.exercises.get(x.exerciseId);
   const bodyweight = info?.equipment === "bodyweight";
@@ -288,10 +306,20 @@ function toWorkoutExercise(x: PlanExercise, old: WorkoutExercise | undefined, de
 
   const given = typeof x.sets === "number" ? Array.from({ length: x.sets }, () => ({ kg: x.kg, reps: x.reps!, type: undefined })) : x.sets;
   const noWeight = given.every((s) => (s.kg ?? x.kg) == null);
-  const sets = given.map((s): PlannedSet => {
-    const out: PlannedSet = { kg: land(s.kg ?? x.kg ?? lastKg ?? 0), reps: isRange(s.reps) ? s.reps[0] : s.reps };
+  const workKg = Math.max(0, ...given.filter((s) => s.type !== "warmup").map((s) => s.kg ?? x.kg ?? lastKg ?? 0));
+  const sets = given.map((s, i): PlannedSet => {
+    // A warm-up without its own weight is about half of the working weight.
+    const warmup = s.type === "warmup" && s.kg == null;
+    const kg = warmup ? half(workKg, old?.stepKg) : (s.kg ?? x.kg ?? undefined);
+    const out: PlannedSet = { kg: land(kg ?? lastKg ?? 0), reps: isRange(s.reps) ? s.reps[0] : s.reps };
     if (isRange(s.reps) && s.reps[1] > s.reps[0]) out.repsMax = s.reps[1];
     if (s.type && s.type !== "normal") out.type = s.type;
+    // What the plan changes has to win over what was done last time.
+    const was = old?.sets[i];
+    const kgAt = kg === undefined || was?.kg === out.kg ? was?.kgAt : ctx.now;
+    const repsAt = was && was.reps === out.reps && was.repsMax === out.repsMax ? was.repsAt : ctx.now;
+    if (kgAt) out.kgAt = kgAt;
+    if (repsAt) out.repsAt = repsAt;
     return out;
   });
 
@@ -306,9 +334,9 @@ function toWorkoutExercise(x: PlanExercise, old: WorkoutExercise | undefined, de
 }
 
 /** Everything about an exercise that the plan can change, in one line. */
-function describe(x: WorkoutExercise, defaultRest: number): string {
+function describe(x: WorkoutExercise, defaultRest: number, timed?: boolean): string {
   const rir = x.targetRir ? ` · ${x.targetRir.min === x.targetRir.max ? x.targetRir.min : `${x.targetRir.min}–${x.targetRir.max}`} left` : "";
-  return `${exerciseSummary(x)} · rest ${restLabel(x.restSeconds ?? defaultRest)}${rir}`;
+  return `${exerciseSummary(x, timed)} · rest ${restLabel(x.restSeconds ?? defaultRest)}${rir}`;
 }
 
 /** Same training, whatever the text says (e.g. the order of warm-ups). */
@@ -327,8 +355,10 @@ function sameExercise(a: WorkoutExercise, b: WorkoutExercise, defaultRest: numbe
 export function planChanges(plan: Plan, ctx: PlanContext): WorkoutChange[] {
   return plan.workouts.map((w): WorkoutChange => {
     const current = w.id ? ctx.workouts.find((x) => x.id === w.id) : undefined;
-    const rest = current?.restSeconds ?? 90;
-    const left = [...(current?.exercises ?? [])];
+    const rest = current?.restSeconds ?? ctx.defaultRest;
+    const text = (x: WorkoutExercise) => describe(x, rest, ctx.exercises.get(x.exerciseId)?.timed);
+    const now = (current?.exercises ?? []).map((x) => upToDate(x, ctx.completed));
+    const left = [...now];
     const matched: WorkoutExercise[] = [];
     const lines: PlanLine[] = [];
     const exercises = w.exercises.map((x) => {
@@ -338,16 +368,16 @@ export function planChanges(plan: Plan, ctx: PlanContext): WorkoutChange[] {
       if (old) matched.push(old);
       lines.push(
         !old
-          ? { kind: "added", exerciseId: x.exerciseId, after: describe(next, rest) }
+          ? { kind: "added", exerciseId: x.exerciseId, after: text(next) }
           : sameExercise(old, next, rest)
-            ? { kind: "same", exerciseId: x.exerciseId, after: describe(next, rest) }
-            : { kind: "changed", exerciseId: x.exerciseId, before: describe(old, rest), after: describe(next, rest) },
+            ? { kind: "same", exerciseId: x.exerciseId, after: text(next) }
+            : { kind: "changed", exerciseId: x.exerciseId, before: text(old), after: text(next) },
       );
       return next;
     });
-    for (const old of left) lines.push({ kind: "removed", exerciseId: old.exerciseId, before: describe(old, rest) });
+    for (const old of left) lines.push({ kind: "removed", exerciseId: old.exerciseId, before: text(old) });
 
-    const order = (current?.exercises ?? []).filter((x) => matched.includes(x));
+    const order = now.filter((x) => matched.includes(x));
     const reordered = order.some((x, i) => x !== matched[i]);
     if (!current) return { name: w.name, kind: "new", exercises, lines, reordered: false };
     const renamed = current.name !== w.name;

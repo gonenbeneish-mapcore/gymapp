@@ -1,9 +1,10 @@
 import { registerSW } from "virtual:pwa-register";
+import { reloadWhenSafe } from "./reloadGuard";
 
 /** Register the service worker so the app loads offline and updates itself. */
 export function setupPwa() {
   if (!("serviceWorker" in navigator)) return;
-  registerSW({ immediate: true });
+  registerSW({ immediate: true, onNeedReload: () => reloadWhenSafe() });
 }
 
 /**

@@ -2,12 +2,14 @@ import { useState } from "react";
 import clsx from "clsx";
 import { useCompletedSessions, useNotesMap } from "../data/hooks";
 import { updateSession } from "../data/sessions";
+import { saveFoundWeight } from "../data/workouts";
 import type { Exercise, Session } from "../data/types";
 import { FEEL_LABELS, SET_TYPE_LABEL, SET_TYPE_MARK } from "../domain/labels";
 import { num, padStep, typedWeight, weight, weightUnit, weightValue } from "../domain/format";
 import { duration } from "../domain/history";
 import { optionsFor } from "../domain/machineWeights";
-import { addDoneSet, addPastEntry, doneSetCount, fixSet, nextSetType, removeEntry, removeSet, withMinutes } from "../domain/session";
+import { useHoldReload } from "../lib/reloadGuard";
+import { addDoneSet, addPastEntry, doneSetCount, fixSet, nextSetType, removeEntry, removeSet, settleCalibration, withMinutes } from "../domain/session";
 import { Button } from "../ui/Button";
 import { CheckIcon, PlusIcon } from "../ui/icons";
 import { NumberPadSheet } from "../ui/NumberPad";
@@ -32,6 +34,8 @@ export function HistoryEditor({
   const completed = useCompletedSessions();
   const notes = useNotesMap();
 
+  useHoldReload(true);
+
   const minutes = Math.round((duration(draft) ?? 0) / 60_000);
   const padSet = pad && pad !== "minutes" ? draft.exercises[pad.ex]?.sets[pad.set] : undefined;
   const padInfo = pad && pad !== "minutes" ? exercises.get(draft.exercises[pad.ex].exerciseId) : undefined;
@@ -40,8 +44,10 @@ export function HistoryEditor({
   async function save() {
     setSaving(true);
     try {
-      const { exercises: list, endedAt, feel, notes: text } = draft;
+      const { session: fixed, found } = settleCalibration(draft);
+      const { exercises: list, endedAt, feel, notes: text } = fixed;
       await updateSession(session.id, (s) => ({ ...s, exercises: list, endedAt, feel, notes: text?.trim() || undefined }));
+      for (const f of found) await saveFoundWeight(f.exerciseId, f.kg);
       onClose();
     } finally {
       setSaving(false);
@@ -230,7 +236,7 @@ export function HistoryEditor({
             setPad(null);
             const n = Number.parseFloat(v) || 0;
             const patch =
-              field === "kg" ? { kg: typedWeight(n, optionsFor(padInfo, padInfo && notes?.get(padInfo.id))) } : { reps: n };
+              field === "kg" ? { kg: typedWeight(n, optionsFor(padInfo, padInfo && notes?.get(padInfo.id)), padSet.kg) } : { reps: n };
             setDraft((d) => fixSet(d, ex, set, patch));
           }}
         />

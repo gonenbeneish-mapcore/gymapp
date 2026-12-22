@@ -31,11 +31,12 @@ import {
   newEntry,
   nextSetType,
   removeEntry,
+  removeSet,
   swapEntry,
   toggleSet,
 } from "../domain/session";
 import { EQUIPMENT_LABEL, MUSCLE_LABEL, SET_TYPE_LABEL, SET_TYPE_MARK } from "../domain/labels";
-import { clock, gearKg, padStep, typedWeight, weight, weightUnit, weightValue } from "../domain/format";
+import { clock, gearKg, padStep, setText, typedWeight, weight, weightUnit, weightValue } from "../domain/format";
 import { useNow } from "../lib/useNow";
 import { useWakeLock } from "../lib/useWakeLock";
 import { CheckIcon, ChevronDownIcon, InfoIcon, PlusIcon, SlidersIcon, SwapIcon } from "../ui/icons";
@@ -62,6 +63,27 @@ export function SessionPage() {
   if (session === null) return <Navigate to="/train" replace />;
   if (!session || !exercises || !notes) return <div className="min-h-dvh bg-bg" aria-busy="true" />;
   return <ActiveSession session={session} exercises={exercises} notes={notes} />;
+}
+
+/** A workout without exercises: nothing to log, so the only way on is to drop it. */
+function EmptySession({ session }: { session: Session }) {
+  const navigate = useNavigate();
+  return (
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-3 px-5 text-center">
+      <h1 className="font-display text-[28px] font-semibold">{session.name} has no exercises</h1>
+      <p className="mb-2 text-[15px] text-ink-2">Discard it, add exercises to the workout, then start it again.</p>
+      <Button
+        size="lg"
+        block
+        onClick={async () => {
+          await discardSession(session.id);
+          navigate("/train", { replace: true });
+        }}
+      >
+        Discard workout
+      </Button>
+    </main>
+  );
 }
 
 function ActiveSession({
@@ -135,7 +157,7 @@ function ActiveSession({
     if (!ex) return "";
     if (firstOpen !== -1) {
       const s = ex.sets[firstOpen];
-      return `set ${setLabel(ex.sets, firstOpen)} · ${weight(s.kg)} × ${s.reps}`;
+      return `set ${setLabel(ex.sets, firstOpen)} · ${setText(s, info?.timed)}`;
     }
     const n = nextOpenExercise(session, cur);
     return n === -1 ? "all done — tap Finish" : (exercises.get(session.exercises[n].exerciseId)?.name ?? "next exercise");
@@ -216,7 +238,7 @@ function ActiveSession({
     });
   }
 
-  if (!ex) return <Navigate to="/train" replace />;
+  if (!ex) return <EmptySession session={session} />;
 
   return (
     <div className="mx-auto min-h-dvh max-w-md pb-[calc(200px+env(safe-area-inset-bottom))] pt-safe">
@@ -475,13 +497,24 @@ function ActiveSession({
             />
           ))}
           {ex.calibrating ? null : (
-            <button
-              type="button"
-              onClick={() => void update((s) => addSet(s, cur))}
-              className="mt-0.5 h-11 rounded-[14px] text-sm font-semibold text-ink-2"
-            >
-              + Add set
-            </button>
+            <div className="mt-0.5 flex justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => void update((s) => addSet(s, cur))}
+                className="h-11 rounded-[14px] px-4 text-sm font-semibold text-ink-2"
+              >
+                + Add set
+              </button>
+              {ex.sets.length > 1 && !ex.sets[ex.sets.length - 1].done ? (
+                <button
+                  type="button"
+                  onClick={() => void update((s) => removeSet(s, cur, s.exercises[cur].sets.length - 1))}
+                  className="h-11 rounded-[14px] px-4 text-sm font-semibold text-ink-3"
+                >
+                  Remove last set
+                </button>
+              ) : null}
+            </div>
           )}
         </section>
       </div>
@@ -582,7 +615,7 @@ function ActiveSession({
             const n = Number.parseFloat(v) || 0;
             const target = pad;
             setPad(null);
-            const patch = target.field === "kg" ? { kg: typedWeight(n, options) } : { reps: n };
+            const patch = target.field === "kg" ? { kg: typedWeight(n, options, session.exercises[target.exIndex].sets[target.setIndex].kg) } : { reps: n };
             void update((s) => editSet(s, target.exIndex, target.setIndex, patch));
           }}
         />

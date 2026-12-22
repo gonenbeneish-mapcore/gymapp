@@ -37,7 +37,16 @@ const workoutSchema = z.object({
     z.object({
       exerciseId: z.string(),
       restSeconds: z.number().optional(),
-      sets: z.array(z.object({ kg: z.number(), reps: z.number(), repsMax: z.number().optional(), type: setType.optional() })),
+      sets: z.array(
+        z.object({
+          kg: z.number(),
+          reps: z.number(),
+          repsMax: z.number().optional(),
+          type: setType.optional(),
+          kgAt: z.number().optional(),
+          repsAt: z.number().optional(),
+        }),
+      ),
       targetRir: rirRange.optional(),
       stepKg: z.number().optional(),
       needsWeight: z.boolean().optional(),
@@ -186,6 +195,7 @@ export function parseBackup(text: string): ParseResult {
 export type BackupSummary = {
   workouts: number;
   completedSessions: number;
+  measurements?: number;
   firstSessionAt?: number;
   lastSessionAt?: number;
   exportedAt: number;
@@ -196,6 +206,8 @@ export function summarize(b: Backup): BackupSummary {
   return {
     workouts: b.data.workouts.length,
     completedSessions: done.length,
+    // Undefined for a file made before the Measure tab existed.
+    measurements: b.data.measurements?.length,
     firstSessionAt: done[0],
     lastSessionAt: done[done.length - 1],
     exportedAt: b.exportedAt,
@@ -204,12 +216,12 @@ export function summarize(b: Backup): BackupSummary {
 
 /**
  * Replace everything the user created with the backup's contents.
- * The built-in exercise catalog is kept as is.
+ * The built-in exercise catalog is kept as is, and so are the measurements and
+ * the profile when the file was made before the app had them.
  */
 export async function restoreBackup(b: Backup, db: GymDB = defaultDb): Promise<void> {
   await db.transaction("rw", [db.workouts, db.sessions, db.exerciseNotes, db.exercises, db.measurements, db.meta], async () => {
     await db.workouts.clear();
-    await db.measurements.clear();
     await db.sessions.clear();
     await db.exerciseNotes.clear();
     const custom = (await db.exercises.toArray()).filter((e) => !e.builtIn).map((e) => e.id);
@@ -221,9 +233,12 @@ export async function restoreBackup(b: Backup, db: GymDB = defaultDb): Promise<v
     await db.exerciseNotes.bulkAdd(b.data.exerciseNotes);
     // A custom exercise never overwrites a built-in one with the same id.
     await db.exercises.bulkAdd(b.data.customExercises.filter((e) => !builtInIds.has(e.id)));
-    await db.measurements.bulkAdd(b.data.measurements ?? []);
-    if (b.data.profile) await db.meta.put({ key: "profile", value: b.data.profile });
-    else await db.meta.delete("profile");
+    if (b.data.measurements) {
+      await db.measurements.clear();
+      await db.measurements.bulkAdd(b.data.measurements);
+      if (b.data.profile) await db.meta.put({ key: "profile", value: b.data.profile });
+      else await db.meta.delete("profile");
+    }
     // Don't re-add starter plans over restored data later.
     await db.meta.put({ key: "starterWorkouts", value: true });
     await db.meta.put({ key: "lastBackupAt", value: b.exportedAt });

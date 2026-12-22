@@ -1,6 +1,6 @@
-import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import type { Exercise } from "../data/types";
+import { useOverlay } from "../lib/useOverlay";
 import { ExerciseBrowser } from "./ExerciseBrowser";
 
 /** Full-screen exercise bank for picking one exercise. */
@@ -15,16 +15,7 @@ export function ExercisePicker({
   onClose: () => void;
   onPick: (e: Exercise) => void;
 }) {
-  useEffect(() => {
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => {
-      document.body.style.overflow = prev;
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [onClose]);
+  useOverlay(true, onClose);
 
   return createPortal(
     <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-50 overflow-y-auto bg-bg animate-fade">

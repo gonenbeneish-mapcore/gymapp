@@ -65,6 +65,21 @@ describe("advise", () => {
     expect(advise(target, moving, free)?.kind).toBe("add-reps");
   });
 
+  it("doesn't call it a stall when the range was filled or later sets gained reps", () => {
+    const at = (day: number, ...reps: number[]) => perf(day, reps.map((r) => set(40, r)));
+    expect(advise(target, [at(14, 12, 12, 12), at(7, 12, 11, 10), at(0, 12, 10, 8)], free)?.kind).toBe("add-weight");
+    expect(advise(target, [at(14, 12, 11, 11), at(7, 12, 11, 10), at(0, 12, 10, 8)], free)?.kind).toBe("add-reps");
+  });
+
+  it("gives time to build back up after going lighter", () => {
+    let history = [14, 7, 0].map((d) => perf(d, [set(40, 10), set(40, 10)]));
+    expect(advise(target, history, free)).toMatchObject({ kind: "stalled", lighterKg: 36 });
+    for (const day of [21, 28]) {
+      history = [perf(day, [set(36, 10), set(36, 10)]), ...history];
+      expect(advise(target, history, free)?.kind).toBe("add-reps");
+    }
+  });
+
   it("settles the effort right after the weight was found", () => {
     const found = perf(0, [set(20, 8, { type: "warmup" }), set(25, 8)], { calibrating: true, foundKg: 25 });
     expect(advise(target, [found], free)).toEqual({ kind: "settle", kg: 25 });

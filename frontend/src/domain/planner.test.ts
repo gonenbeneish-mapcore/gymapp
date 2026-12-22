@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Exercise, Session, Workout } from "../data/types";
+import { createSessionFromWorkout } from "./session";
 import { buildPrompt, parsePlan, planChanges, type Plan, type PlanContext } from "./planner";
 
 const exercise = (id: string, patch: Partial<Exercise> = {}): Exercise => ({
@@ -48,7 +49,7 @@ const session: Session = {
     { key: "k", exerciseId: "db-row", restSeconds: 90, sets: [{ kg: 14, reps: 10, type: "normal", done: true, rir: 2 }] },
   ],
 };
-const ctx: PlanContext = { workouts: [workout], completed: [session], exercises, optionsFor: () => undefined };
+const ctx: PlanContext = { workouts: [workout], completed: [session], exercises, optionsFor: () => undefined, defaultRest: 90, now: Date.UTC(2026, 11, 5) };
 const wrap = (workouts: unknown[]) => JSON.stringify({ format: "gymapp-plan", version: 1, workouts });
 const plan = (workouts: unknown[]): Plan => {
   const r = parsePlan(wrap(workouts), exercises);
@@ -142,6 +143,39 @@ describe("planChanges", () => {
     );
     expect(c.kind).toBe("new");
     expect(c.exercises.map((x) => !!x.needsWeight)).toEqual([true, false]);
+  });
+
+  const work = (kg: number) => ({ exerciseId: "chest-press", sets: 2, reps: [8, 12], kg });
+  const pressed: Session = {
+    ...session,
+    exercises: [{ key: "k", exerciseId: "chest-press", restSeconds: 90, sets: [46, 46].map((kg) => ({ kg, reps: 9, type: "normal", done: true })) }],
+  };
+
+  it("makes accepted weights and reps count in the next workout", () => {
+    const [c] = planChanges(plan([{ id: "w1", name: "Full Body A", exercises: [{ ...work(50), reps: [5, 8] }] }]), { ...ctx, completed: [pressed] });
+    const next = createSessionFromWorkout({ ...workout, exercises: c.exercises }, [pressed], "n", ctx.now + 1);
+    expect(next.exercises[0].sets.map((s) => [s.kg, s.reps])).toEqual([[50, 5], [50, 5]]);
+  });
+
+  it("compares with the weight in use, not an older one saved in the plan", () => {
+    const prompt = buildPrompt({ goal: "", workouts: [workout], completed: [pressed], exercises });
+    expect(prompt).toContain('"kg": 46');
+    const [c] = planChanges(plan([{ id: "w1", name: "Full Body A", exercises: [work(46)] }]), { ...ctx, completed: [pressed] });
+    const next = createSessionFromWorkout({ ...workout, exercises: c.exercises }, [pressed], "n", ctx.now + 1);
+    expect(next.exercises[0].sets.map((s) => [s.kg, s.reps])).toEqual([[46, 9], [46, 9]]);
+    const [lighter] = planChanges(plan([{ id: "w1", name: "Full Body A", exercises: [work(41)] }]), { ...ctx, completed: [pressed] });
+    expect(lighter.lines[0]).toMatchObject({ kind: "changed" });
+  });
+
+  it("gives a warm-up without a weight about half the working weight", () => {
+    const sets = [{ type: "warmup", reps: 10 }, { kg: 40, reps: 8 }];
+    const [c] = planChanges(plan([{ name: "New", exercises: [{ exerciseId: "chest-press", sets }] }]), { ...ctx, completed: [pressed] });
+    expect(c.exercises[0].sets.map((s) => s.kg)).toEqual([20, 40]);
+  });
+
+  it("shows the default rest that a new workout really gets", () => {
+    const [c] = planChanges(plan([{ name: "New", exercises: [work(40)] }]), { ...ctx, defaultRest: 120 });
+    expect(c.lines[0].after).toContain("rest 2:00");
   });
 
   it("treats an id it doesn't know as a new workout", () => {

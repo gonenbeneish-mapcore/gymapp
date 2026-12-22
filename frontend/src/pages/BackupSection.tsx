@@ -126,10 +126,17 @@ export function BackupSection() {
                 />
               ) : null}
               <Row label="Workout plans" value={String(pending.summary.workouts)} />
+              <Row
+                label="Measurements"
+                value={pending.summary.measurements === undefined ? "Not in this file" : String(pending.summary.measurements)}
+              />
             </div>
             <p className="text-sm text-ink-2">
-              This replaces all workouts, plans and notes on this phone
+              This replaces all workouts, plans{pending.summary.measurements === undefined ? "" : ", measurements"} and notes on this phone
               {active ? ", including the workout in progress" : ""}. It can't be undone.
+              {pending.summary.measurements === undefined
+                ? " The file is from before the app had measurements, so yours stay as they are."
+                : ""}
             </p>
             <Button size="lg" block disabled={busy} onClick={() => void onRestore(pending.backup)}>
               Replace and restore

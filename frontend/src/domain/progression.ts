@@ -1,5 +1,5 @@
 import type { Equipment } from "../data/types";
-import { gearKg, tidyKg } from "./format";
+import { exactKg, gearKg, tidyKg } from "./format";
 import { settingAbove, weightOptions } from "./machineWeights";
 
 /** Fallback jump when we know nothing about the equipment's steps. */
@@ -51,18 +51,20 @@ export function nextWeight(lastKg: number, s: WeightSteps): NextWeight {
   const maxKg = s.stackKg !== undefined ? s.stackKg + addOn : Infinity;
 
   if (s.plateKg && s.plateKg > 0) {
-    const plate = s.plateKg;
+    const plate = exactKg(s.plateKg);
     // Settings near the current weight: k plates, with or without the add-on.
     const k0 = Math.max(1, Math.floor((lastKg + EPS) / plate));
     for (let k = k0; k <= k0 + 2; k++) {
-      for (const [kg, how] of [
+      for (const [raw, how] of [
         [k * plate, "plate"],
         [k * plate + addOn, "add-on"],
       ] as const) {
         if (how === "add-on" && !addOn) continue;
+        // Compare what will be shown, so a rounding error never counts as heavier.
+        const kg = tidyKg(raw);
         if (kg > lastKg + EPS) {
           if (kg > maxKg + EPS) return { how: "top" };
-          return { kg: tidyKg(kg), how };
+          return { kg, how };
         }
       }
     }

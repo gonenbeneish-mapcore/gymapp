@@ -61,6 +61,8 @@ export function BodySection() {
               return;
             }
             setError(null);
+            // Unchanged: keep the exact goal, not its rounded pounds.
+            if (n === Number(shown(f))) return;
             void saveProfile({ [f]: f === "goalKg" ? fromUnit(n) : n });
           }}
         />

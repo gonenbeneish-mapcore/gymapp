@@ -6,6 +6,7 @@ import { lastPerformance } from "./session";
 
 export const DEFAULT_SETS = 3;
 export const DEFAULT_REPS = 10;
+export const DEFAULT_SECONDS = 30;
 export const REST_CHOICES = [30, 45, 60, 90, 120, 150, 180, 240];
 
 export function newWorkout(id: string, name: string, order: number, now: number, restSeconds = 90): Workout {
@@ -18,19 +19,19 @@ export function renameWorkout(w: Workout, name: string): Workout {
 
 /**
  * Add an exercise at the end. Its sets start from what you last did on it
- * (so a new plan begins at your real weights), otherwise 3 × 10 at 0 kg, and,
+ * (so a new plan begins at your real weights), otherwise 3 × 10 (or 30 seconds) at 0 kg, and,
  * with `findWeight`, the next workout finds its weight first.
  */
 export function addExercise(
   w: Workout,
   exerciseId: string,
   completedNewestFirst: Session[] = [],
-  opts: { findWeight?: boolean } = {},
+  opts: { findWeight?: boolean; timed?: boolean } = {},
 ): Workout {
   const last = lastPerformance(exerciseId, completedNewestFirst)?.sets.filter((s) => s.done && s.type !== "warmup");
   const sets: PlannedSet[] = last?.length
     ? last.map((s) => ({ kg: s.kg, reps: s.reps }))
-    : Array.from({ length: DEFAULT_SETS }, () => ({ kg: 0, reps: DEFAULT_REPS }));
+    : Array.from({ length: DEFAULT_SETS }, () => ({ kg: 0, reps: opts.timed ? DEFAULT_SECONDS : DEFAULT_REPS }));
   const added: WorkoutExercise = { exerciseId, sets };
   if (!last?.length && opts.findWeight) added.needsWeight = true;
   return { ...w, exercises: [...w.exercises, added] };
@@ -67,7 +68,10 @@ function mapExercise(w: Workout, index: number, fn: (x: WorkoutExercise) => Work
 export function addPlannedSet(w: Workout, exIndex: number): Workout {
   return mapExercise(w, exIndex, (x) => {
     const last = x.sets[x.sets.length - 1] ?? { kg: 0, reps: DEFAULT_REPS };
-    return { ...x, sets: [...x.sets, { kg: last.kg, reps: last.reps }] };
+    const added: PlannedSet = { kg: last.kg, reps: last.reps };
+    if (last.kgAt) added.kgAt = last.kgAt;
+    if (last.repsAt) added.repsAt = last.repsAt;
+    return { ...x, sets: [...x.sets, added] };
   });
 }
 
@@ -78,10 +82,24 @@ export function removePlannedSet(w: Workout, exIndex: number, setIndex: number):
   );
 }
 
+/** Remember when a set's weight or reps changed, so the next workout uses the plan and not last time's numbers. */
+function stamp(next: PlannedSet, old: PlannedSet, now: number): PlannedSet {
+  const out = { ...next };
+  if (next.kg !== old.kg) out.kgAt = now;
+  if (next.reps !== old.reps || next.repsMax !== old.repsMax) out.repsAt = now;
+  return out;
+}
+
 /** Typing a weight counts as having found it. */
-export function editPlannedSet(w: Workout, exIndex: number, setIndex: number, patch: Partial<PlannedSet>): Workout {
+export function editPlannedSet(
+  w: Workout,
+  exIndex: number,
+  setIndex: number,
+  patch: Partial<PlannedSet>,
+  now = Date.now(),
+): Workout {
   return mapExercise(w, exIndex, (x) => {
-    const next: WorkoutExercise = { ...x, sets: x.sets.map((s, j) => (j === setIndex ? { ...s, ...patch } : s)) };
+    const next: WorkoutExercise = { ...x, sets: x.sets.map((s, j) => (j === setIndex ? stamp({ ...s, ...patch }, s, now) : s)) };
     if (patch.kg !== undefined) delete next.needsWeight;
     return next;
   });
@@ -128,7 +146,7 @@ export const REP_RANGE_PRESETS: [number, number][] = [
  * Give every work set (not warm-ups) of an exercise the same rep target:
  * a range `min`–`max`, or a fixed number when `max` is missing or not above `min`.
  */
-export function setRepRange(w: Workout, exIndex: number, min: number, max?: number): Workout {
+export function setRepRange(w: Workout, exIndex: number, min: number, max?: number, now = Date.now()): Workout {
   const top = max !== undefined && max > min ? max : undefined;
   return mapExercise(w, exIndex, (x) => ({
     ...x,
@@ -137,7 +155,7 @@ export function setRepRange(w: Workout, exIndex: number, min: number, max?: numb
       const next: PlannedSet = { ...s, reps: min };
       if (top === undefined) delete next.repsMax;
       else next.repsMax = top;
-      return next;
+      return stamp(next, s, now);
     }),
   }));
 }
@@ -167,7 +185,7 @@ export function totalSets(w: Workout): number {
 }
 
 /** "3 × 12 · 30 kg", or "3 sets · 8–12 reps · 20–25 kg" when the sets differ. */
-export function exerciseSummary(x: WorkoutExercise): string {
+export function exerciseSummary(x: WorkoutExercise, timed?: boolean): string {
   const n = x.sets.length;
   const reps = x.sets.map((s) => s.reps);
   const kgs = x.sets.map((s) => s.kg);
@@ -177,11 +195,12 @@ export function exerciseSummary(x: WorkoutExercise): string {
     return lo === hi ? show(lo) : `${show(lo)}–${show(hi)}`;
   };
   const weight = x.needsWeight ? " · find weight" : Math.max(...kgs) > 0 ? ` · ${range(kgs, weightValue)} ${weightUnit()}` : "";
+  const s = timed ? " s" : "";
   const target = sharedRepTarget(x);
-  if (target && x.sets.every((s) => s.type !== "warmup")) return `${n} × ${repsLabel({ reps: target.min, repsMax: target.max })}${weight}`;
+  if (target && x.sets.every((y) => y.type !== "warmup")) return `${n} × ${repsLabel({ reps: target.min, repsMax: target.max })}${s}${weight}`;
   const sameReps = Math.min(...reps) === Math.max(...reps);
-  if (sameReps) return `${n} × ${reps[0]}${weight}`;
-  return `${n} sets · ${range(reps)} reps${weight}`;
+  if (sameReps) return `${n} × ${reps[0]}${s}${weight}`;
+  return `${n} sets · ${range(reps)}${timed ? " s" : " reps"}${weight}`;
 }
 
 /** "1:30", "2:00", "0:45" */

@@ -83,7 +83,9 @@ export function MeasurePage() {
 
   async function save(target: PadTarget, raw: string) {
     const typed = Number.parseFloat(raw);
-    const value = target.kind === "weight" ? fromUnit(typed) : typed;
+    // Unchanged: keep the exact weight, not its rounded pounds.
+    const same = target.edit && Number(bw(target.edit.value)) === typed ? target.edit.value : undefined;
+    const value = target.kind === "weight" ? (same ?? fromUnit(typed)) : typed;
     const { min, max } = LIMITS[target.kind];
     if (!Number.isFinite(value) || value < min || value > max) {
       setError(`${raw || "0"} ${unitOf(target.kind)} doesn't look right, so it wasn't saved.`);
@@ -142,7 +144,7 @@ export function MeasurePage() {
             waists={waists ?? []}
             heightCm={profile.heightCm}
             now={now}
-            onLogWaist={() => openPad("waist")}
+            onWaist={(last) => (last ? setEditing(last) : openPad("waist"))}
           />
           <RecentWeighIns series={series} entries={weights ?? []} now={now} onPick={setEditing} />
         </>
@@ -151,7 +153,7 @@ export function MeasurePage() {
       {pad ? (
         <NumberPadSheet
           open
-          title={pad.edit ? "Edit weigh-in" : pad.kind === "weight" ? "Weigh-in" : "Waist"}
+          title={pad.kind === "weight" ? (pad.edit ? "Edit weigh-in" : "Weigh-in") : pad.edit ? "Edit waist" : "Waist"}
           unit={unitOf(pad.kind)}
           initial={(pad.kind === "weight" ? bw(pad.edit?.value ?? lastWeight?.value ?? 0) : r1(pad.edit?.value ?? lastWaist?.value ?? 0)).replace(/\.0$/, "")}
           options={{ decimals: 1, maxInt: 3, step: pad.kind === "weight" ? 0.1 : 0.5 }}
@@ -173,16 +175,28 @@ export function MeasurePage() {
         />
       ) : null}
 
-      <Sheet open={!!editing} onClose={() => setEditing(null)} title="Weigh-in">
+      <Sheet open={!!editing} onClose={() => setEditing(null)} title={editing?.kind === "waist" ? "Waist" : "Weigh-in"}>
         {editing ? (
           <div className="flex flex-col gap-3">
             <div className="text-center">
               <div className="font-display text-[44px] font-semibold leading-none tabular">
-                {bw(editing.value)}
-                <span className="ml-1 text-lg text-ink-3">{weightUnit()}</span>
+                {editing.kind === "waist" ? r1(editing.value) : bw(editing.value)}
+                <span className="ml-1 text-lg text-ink-3">{unitOf(editing.kind)}</span>
               </div>
               <div className="mt-2 text-sm text-ink-2">{whenLong(editing.at)}</div>
             </div>
+            {editing.kind === "waist" ? (
+              <Button
+                size="lg"
+                block
+                onClick={() => {
+                  setEditing(null);
+                  openPad("waist");
+                }}
+              >
+                Log a new one
+              </Button>
+            ) : null}
             <Button
               size="lg"
               block
@@ -190,10 +204,10 @@ export function MeasurePage() {
               onClick={() => {
                 const m = editing;
                 setEditing(null);
-                setPad({ kind: "weight", date: toDateInput(m.at), edit: m });
+                setPad({ kind: m.kind, date: toDateInput(m.at), edit: m });
               }}
             >
-              Change weight or date
+              Change {editing.kind === "waist" ? "size" : "weight"} or date
             </Button>
             <Button
               size="lg"
@@ -206,7 +220,7 @@ export function MeasurePage() {
                 void deleteMeasurement(id);
               }}
             >
-              Delete weigh-in
+              Delete {editing.kind === "waist" ? "this measurement" : "weigh-in"}
             </Button>
           </div>
         ) : null}
@@ -551,13 +565,14 @@ function Tiles({
   waists,
   heightCm,
   now,
-  onLogWaist,
+  onWaist,
 }: {
   series: TrendPoint[];
   waists: Measurement[];
   heightCm?: number;
   now: number;
-  onLogWaist: () => void;
+  /** Tapped the waist tile; `last` is the latest reading, if there is one. */
+  onWaist: (last?: Measurement) => void;
 }) {
   const lastWaist = waists[waists.length - 1];
   const waistChange = readingChangeOver(waists, now, 30);
@@ -573,13 +588,13 @@ function Tiles({
           sub="Healthy is under 0.50"
         />
       ) : null}
-      <button type="button" onClick={onLogWaist} className="text-left">
+      <button type="button" onClick={() => onWaist(lastWaist)} className="text-left">
         {lastWaist ? (
           <Tile
             label="Waist"
             value={r1(lastWaist.value).replace(/\.0$/, "")}
             unit="cm"
-            sub={waistChange !== null ? `${signed(waistChange)} cm in 30 days · tap to log` : "Tap to log a new one"}
+            sub={waistChange !== null ? `${signed(waistChange)} cm in 30 days · tap to log or fix` : "Tap to log or fix it"}
           />
         ) : (
           <Tile label="Waist" value="—" sub="Tap to log it. Measure at the belly button." />
