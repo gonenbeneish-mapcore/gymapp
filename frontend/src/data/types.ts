@@ -79,6 +79,8 @@ export type ExerciseNote = {
   plateKg?: number;
   /** The kg on each pin setting of this machine, as read at the gym; replaces the catalog's list. */
   weights?: number[];
+  /** Whether this machine has the small extra-weight switch, when the user says otherwise than the catalog. */
+  hasSwitch?: boolean;
 };
 
 export type SetType = "normal" | "warmup" | "drop" | "failure";

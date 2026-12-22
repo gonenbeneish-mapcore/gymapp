@@ -1,7 +1,7 @@
 import type { Exercise, ExerciseNote, SessionExercise, SessionSet } from "../data/types";
 import { nextWeight, type NextWeight, type WeightSteps } from "./progression";
 import { exactKg, gearKg, tidyKg } from "./format";
-import { settingAtMost, stackFor, weightOptions } from "./machineWeights";
+import { addOnFor, settingAtMost, stackFor, weightOptions } from "./machineWeights";
 import type { Performance } from "./session";
 
 /** The plan's target for an exercise: a rep range and, optionally, how many reps to leave in the tank. */
@@ -141,7 +141,7 @@ export function stepsFor(info: Exercise, note: ExerciseNote | undefined, stepKg:
   return {
     equipment: info.equipment,
     plateKg: note?.plateKg ?? info.machine?.plateKg ?? (info.equipment === "free" ? step : undefined),
-    addOnKg: info.machine?.addOnKg,
+    addOnKg: addOnFor(info, note),
     stackKg: info.machine?.stackKg,
     plateLoaded: info.machine?.plateLoaded,
     oneHorn: info.machine?.oneHorn,

@@ -4,7 +4,7 @@ import clsx from "clsx";
 import { useCompletedSessions, useExerciseMap, useNotesMap, useWorkouts } from "../data/hooks";
 import { applyPlan } from "../data/workouts";
 import type { Exercise } from "../data/types";
-import { optionsFor } from "../domain/machineWeights";
+import { settingsFor } from "../domain/machineWeights";
 import { buildPrompt, parsePlan, planChanges, type Plan, type PlanLine, type WorkoutChange } from "../domain/planner";
 import { useHoldReload } from "../lib/reloadGuard";
 import { saveTextFile } from "../lib/saveFile";
@@ -43,7 +43,7 @@ export function PlannerPage() {
             workouts,
             completed,
             exercises,
-            optionsFor: (id) => optionsFor(exercises.get(id), notes.get(id)),
+            settingsFor: (id) => settingsFor(exercises.get(id), notes.get(id)),
             defaultRest: getDefaultRest(),
             now: reviewedAt,
           })

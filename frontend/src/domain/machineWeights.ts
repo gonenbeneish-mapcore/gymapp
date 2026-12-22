@@ -37,7 +37,16 @@ export function stackFor(info: Exercise | undefined, note: ExerciseNote | undefi
   return info.machine?.weights?.length ? info.machine.weights : undefined;
 }
 
-/** Every weight the machine can make: each pin setting, and each with the add-on lever. */
+/** What the extra-weight switch adds: Precor lists 2.5 kg (a 5 lb plate; some switches say 2 kg). */
+export const SWITCH_KG = 2.5;
+
+/** The weight of the machine's extra-weight switch, if it has one: what the user says, else the catalog. */
+export function addOnFor(info: Exercise | undefined, note: ExerciseNote | undefined): number | undefined {
+  if (!info || info.machine?.plateLoaded || note?.hasSwitch === false) return undefined;
+  return info.machine?.addOnKg ?? (note?.hasSwitch ? SWITCH_KG : undefined);
+}
+
+/** Every weight the machine can make: each pin setting, and each with the switch on. */
 export function weightOptions(weights: number[] | undefined, addOnKg?: number): number[] | undefined {
   if (!weights?.length) return undefined;
   const all = addOnKg ? [...weights, ...weights.map((w) => Math.round((w + addOnKg) * 100) / 100)] : weights;
@@ -46,7 +55,33 @@ export function weightOptions(weights: number[] | undefined, addOnKg?: number): 
 
 /** The weight options for an exercise, if its machine's settings are known. */
 export function optionsFor(info: Exercise | undefined, note: ExerciseNote | undefined): number[] | undefined {
-  return weightOptions(stackFor(info, note), info?.machine?.addOnKg);
+  return weightOptions(stackFor(info, note), addOnFor(info, note));
+}
+
+/** What a machine can be set to: the pins alone, and everything it can make with the switch too. */
+export type Settings = { pins: number[]; all: number[] };
+
+/** The settings of an exercise's machine, when known. */
+export function settingsFor(info: Exercise | undefined, note: ExerciseNote | undefined): Settings | undefined {
+  const pins = stackFor(info, note);
+  const all = optionsFor(info, note);
+  return pins && all ? { pins, all } : undefined;
+}
+
+/**
+ * A weight the machine really has. One it can make exactly stays, switch included, since
+ * it was lifted or chosen. Anything else goes to the closest pin, never to one
+ * that needs the switch.
+ */
+export function landKg(kg: number, settings: Settings | undefined): number {
+  if (!settings) return kg;
+  return settings.all.find((o) => Math.abs(o - kg) < EPS) ?? snapKg(kg, settings.pins);
+}
+
+/** The pin behind a weight that needs the switch; nothing for a plain pin weight. */
+export function switchPin(kg: number, settings: Settings | undefined, addOnKg: number | undefined): number | undefined {
+  if (!settings || !addOnKg || settings.pins.some((p) => Math.abs(p - kg) < EPS)) return undefined;
+  return settings.pins.find((p) => Math.abs(p + addOnKg - kg) < EPS);
 }
 
 /** The setting closest to `kg` (the lighter one on a tie). */

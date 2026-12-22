@@ -59,9 +59,15 @@ describe("nextWeight in pounds", () => {
 
 describe("nextWeight on a known stack", () => {
   const steps = { equipment: "machine" as const, weights: [5, 9, 14, 18], addOnKg: 2.5 };
+  it("says to turn the switch off when the next weight is a plain pin", () => {
+    const s = { equipment: "machine" as const, weights: [14, 18, 23], addOnKg: 2.5 };
+    expect(nextWeight(18, s)).toEqual({ kg: 20.5, how: "add-on" });
+    expect(nextWeight(20.5, s)).toEqual({ kg: 23, how: "plate", switchOff: true });
+  });
+
   it("goes to the next real setting, using the add-on lever between plates", () => {
     expect(nextWeight(9, steps)).toEqual({ kg: 11.5, how: "add-on" });
-    expect(nextWeight(11.5, steps)).toEqual({ kg: 14, how: "plate" });
+    expect(nextWeight(11.5, steps)).toEqual({ kg: 14, how: "plate", switchOff: true });
     expect(nextWeight(9, { ...steps, addOnKg: undefined })).toEqual({ kg: 14, how: "plate" });
     expect(nextWeight(20.5, steps)).toEqual({ how: "top" });
   });

@@ -138,6 +138,7 @@ const backupSchema = z.object({
         mySetup: z.string().optional(),
         plateKg: z.number().optional(),
         weights: z.array(z.number()).optional(),
+        hasSwitch: z.boolean().optional(),
       }),
     ),
     customExercises: z.array(exerciseSchema),

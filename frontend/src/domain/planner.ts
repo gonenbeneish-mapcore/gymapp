@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { Exercise, PlannedSet, Session, Workout, WorkoutExercise } from "../data/types";
 import { exerciseMeta } from "./exerciseSearch";
 import { exactKg, gearKg, tidyKg, weightUnit } from "./format";
-import { snapKg } from "./machineWeights";
+import { landKg, type Settings } from "./machineWeights";
 import { doneSetCount, lastPerformance, lastPerformed, startingSets } from "./session";
 import { exerciseSummary, restLabel } from "./workout";
 
@@ -263,7 +263,7 @@ export type PlanContext = {
   completed: Session[];
   exercises: Map<string, Exercise>;
   /** The machine's real settings, when known: planned weights land on them. */
-  optionsFor: (exerciseId: string) => number[] | undefined;
+  settingsFor: (exerciseId: string) => Settings | undefined;
   /** Rest between sets that a new workout gets. */
   defaultRest: number;
   now: number;
@@ -297,12 +297,12 @@ function half(kg: number, stepKg = 2.5): number {
 function toWorkoutExercise(x: PlanExercise, old: WorkoutExercise | undefined, defaultRest: number, ctx: PlanContext): WorkoutExercise {
   const info = ctx.exercises.get(x.exerciseId);
   const bodyweight = info?.equipment === "bodyweight";
-  const options = ctx.optionsFor(x.exerciseId);
+  const settings = ctx.settingsFor(x.exerciseId);
   const last = lastPerformance(x.exerciseId, ctx.completed)?.sets.filter((s) => s.done && s.type !== "warmup") ?? [];
   const lastKg = last.length ? Math.max(...last.map((s) => s.kg)) : undefined;
   // A weight that hasn't changed stays exactly as it was saved.
   const oldKgs = new Set(old?.sets.map((s) => s.kg));
-  const land = (kg: number) => (oldKgs.has(kg) ? kg : options?.length ? snapKg(kg, options) : tidyKg(kg));
+  const land = (kg: number) => (oldKgs.has(kg) ? kg : settings ? landKg(kg, settings) : tidyKg(kg));
 
   const given = typeof x.sets === "number" ? Array.from({ length: x.sets }, () => ({ kg: x.kg, reps: x.reps!, type: undefined })) : x.sets;
   const noWeight = given.every((s) => (s.kg ?? x.kg) == null);

@@ -1,7 +1,7 @@
 import type { Exercise, PlannedSet, Session, SessionExercise, SessionSet, SetType, Workout } from "../data/types";
 import { calibrationStartKg, defaultStepKg } from "./calibrate";
 import { gearKg } from "./format";
-import { snapKg } from "./machineWeights";
+import { landKg, type Settings } from "./machineWeights";
 
 export const DEFAULT_REST_SECONDS = 90;
 
@@ -104,12 +104,12 @@ export function createSessionFromWorkout(
   completedNewestFirst: Session[],
   id: string,
   now: number,
-  /** The real settings of each exercise's machine, when known: planned weights snap to them. */
-  optionsFor: (exerciseId: string) => number[] | undefined = () => undefined,
+  /** The real settings of each exercise's machine, when known: planned weights land on them. */
+  settingsFor: (exerciseId: string) => Settings | undefined = () => undefined,
 ): Session {
   const exercises: SessionExercise[] = workout.exercises.map((we, index) => {
     const last = lastPerformed(we.exerciseId, completedNewestFirst);
-    const options = optionsFor(we.exerciseId);
+    const settings = settingsFor(we.exerciseId);
     const base: SessionExercise = {
       key: entryKey(id, index),
       exerciseId: we.exerciseId,
@@ -128,7 +128,7 @@ export function createSessionFromWorkout(
         plannedSets: we.sets.filter((s) => s.type !== "warmup").length || 3,
         sets: [
           {
-            kg: calibrationStartKg(lastKg, planned?.kg ?? 0, gearKg(we.stepKg ?? 2.5), options),
+            kg: calibrationStartKg(lastKg, planned?.kg ?? 0, gearKg(we.stepKg ?? 2.5), settings?.pins),
             reps: planned?.reps ?? 10,
             type: "warmup" as const,
             done: false,
@@ -144,7 +144,7 @@ export function createSessionFromWorkout(
       sets: we.sets.map((planned, i) => {
         const { kg, reps, prev: p } = start[i];
         return {
-          kg: snapKg(kg, options),
+          kg: landKg(kg, settings),
           reps,
           type: planned.type ?? p?.type ?? "normal",
           done: false,
@@ -258,12 +258,12 @@ export function editSet(
 }
 
 /** Move the sets of an exercise that aren't done yet onto the machine's real settings. */
-export function snapExercise(s: Session, exIndex: number, options: number[] | undefined): Session {
-  if (!options?.length) return s;
+export function snapExercise(s: Session, exIndex: number, settings: Settings | undefined): Session {
+  if (!settings) return s;
   return {
     ...s,
     exercises: s.exercises.map((ex, i) =>
-      i !== exIndex ? ex : { ...ex, sets: ex.sets.map((x) => (x.done ? x : { ...x, kg: snapKg(x.kg, options) })) },
+      i !== exIndex ? ex : { ...ex, sets: ex.sets.map((x) => (x.done ? x : { ...x, kg: landKg(x.kg, settings) })) },
     ),
   };
 }
@@ -343,9 +343,9 @@ export function removeSet(s: Session, exIndex: number, setIndex: number): Sessio
 export function newEntry(
   info: Exercise,
   completedNewestFirst: Session[],
-  opts: { key: string; restSeconds: number; options?: number[]; like?: SessionExercise; likeTimed?: boolean },
+  opts: { key: string; restSeconds: number; settings?: Settings; like?: SessionExercise; likeTimed?: boolean },
 ): SessionExercise {
-  const { like, options } = opts;
+  const { like, settings } = opts;
   const prev = lastPerformance(info.id, completedNewestFirst)?.sets.filter((x) => x.done && x.type !== "warmup") ?? [];
   const entry: SessionExercise = { key: opts.key, exerciseId: info.id, restSeconds: opts.restSeconds, sets: [] };
 
@@ -361,7 +361,7 @@ export function newEntry(
   const count = like ? planned || 1 : prev.length || 3;
 
   if (!prev.length && info.equipment !== "bodyweight") {
-    const kg = calibrationStartKg(undefined, 0, defaultStepKg(info.equipment), options);
+    const kg = calibrationStartKg(undefined, 0, defaultStepKg(info.equipment), settings?.pins);
     const first: SessionSet = { kg, reps: lo ?? 10, type: "warmup", done: false, targetReps: lo ?? 10 };
     if (hi) first.targetRepsMax = hi;
     return { ...entry, calibrating: true, plannedSets: count, sets: [first] };
@@ -370,7 +370,7 @@ export function newEntry(
   entry.sets = Array.from({ length: count }, (_, i) => {
     const p = prev[i] ?? prev[prev.length - 1];
     const set: SessionSet = {
-      kg: snapKg(p?.kg ?? 0, options),
+      kg: landKg(p?.kg ?? 0, settings),
       reps: p?.reps ?? lo ?? (info.timed ? 30 : 10),
       type: "normal",
       done: false,

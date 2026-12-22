@@ -30,7 +30,7 @@ export type WeightSteps = {
  * - "top": already at the heaviest setting
  * - null: bodyweight, or nothing sensible to suggest
  */
-export type NextWeight = { kg: number; how: "plate" | "add-on" | "step" } | { how: "top" } | null;
+export type NextWeight = { kg: number; how: "plate" | "add-on" | "step"; /** The switch was on and goes off again. */ switchOff?: boolean } | { how: "top" } | null;
 
 const EPS = 0.01;
 
@@ -46,7 +46,10 @@ export function nextWeight(lastKg: number, s: WeightSteps): NextWeight {
     const options = weightOptions(s.weights, addOn) ?? [];
     const next = settingAbove(lastKg, options);
     if (next === undefined) return { how: "top" };
-    return { kg: next, how: s.weights.some((w) => Math.abs(w - next) < EPS) ? "plate" : "add-on" };
+    const isPin = (kg: number) => s.weights!.some((w) => Math.abs(w - kg) < EPS);
+    if (!isPin(next)) return { kg: next, how: "add-on" };
+    const wasOn = !!addOn && !isPin(lastKg) && isPin(lastKg - addOn);
+    return wasOn ? { kg: next, how: "plate", switchOff: true } : { kg: next, how: "plate" };
   }
   const maxKg = s.stackKg !== undefined ? s.stackKg + addOn : Infinity;
 

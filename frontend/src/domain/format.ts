@@ -60,6 +60,11 @@ export function weight(kg: number): string {
   return `${weightValue(kg)} ${unit}`;
 }
 
+/** The small extra-weight switch on a machine: "2.5 kg", or "5 lb" (what 2.5 kg is rounded from). */
+export function switchWeight(kg: number): string {
+  return unit === "lb" ? `${Math.round(kg / KG_PER_LB / 5) * 5} lb` : weight(kg);
+}
+
 /** kg lifted in total, with thousands separators: "3,240 kg". */
 export function totalWeight(kg: number): string {
   return `${thousands(toUnit(kg))} ${unit}`;

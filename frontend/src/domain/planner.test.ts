@@ -49,7 +49,7 @@ const session: Session = {
     { key: "k", exerciseId: "db-row", restSeconds: 90, sets: [{ kg: 14, reps: 10, type: "normal", done: true, rir: 2 }] },
   ],
 };
-const ctx: PlanContext = { workouts: [workout], completed: [session], exercises, optionsFor: () => undefined, defaultRest: 90, now: Date.UTC(2026, 11, 5) };
+const ctx: PlanContext = { workouts: [workout], completed: [session], exercises, settingsFor: () => undefined, defaultRest: 90, now: Date.UTC(2026, 11, 5) };
 const wrap = (workouts: unknown[]) => JSON.stringify({ format: "gymapp-plan", version: 1, workouts });
 const plan = (workouts: unknown[]): Plan => {
   const r = parsePlan(wrap(workouts), exercises);
@@ -187,7 +187,7 @@ describe("planChanges", () => {
   it("lands new weights on the machine's settings", () => {
     const [c] = planChanges(
       plan([{ name: "New", exercises: [{ exerciseId: "chest-press", sets: 2, reps: 10, kg: 40 }] }]),
-      { ...ctx, optionsFor: () => [32, 36, 41, 45] },
+      { ...ctx, settingsFor: () => ({ pins: [32, 36, 41, 45], all: [32, 36, 41, 45] }) },
     );
     expect(c.exercises[0].sets.map((s) => s.kg)).toEqual([41, 41]);
   });

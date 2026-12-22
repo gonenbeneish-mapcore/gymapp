@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { fromUnit, setWeightUnit, weightValue } from "./format";
 import type { Exercise } from "../data/types";
-import { evenStack, optionsFor, parseWeights, poundStack, snapKg, stackFor, stackLabel, typedStack, weightOptions } from "./machineWeights";
+import { evenStack, optionsFor, parseWeights, poundStack, snapKg, stackFor, landKg, settingsFor, stackLabel, switchPin, typedStack, weightOptions } from "./machineWeights";
 
 describe("typing a machine's weights in pounds", () => {
   afterEach(() => setWeightUnit("kg"));
@@ -13,6 +13,25 @@ describe("typing a machine's weights in pounds", () => {
     expect(typed).toEqual([10, 20, 30, 40, 50]);
     expect(typedStack(typed, machine)).toEqual(labels);
     expect(typedStack([10, 20, 35], machine)).toEqual([5, 9, fromUnit(35)]);
+  });
+});
+
+describe("the extra-weight switch", () => {
+  const row = { id: "row", equipment: "machine", machine: { weights: [5, 9, 14, 18, 23], addOnKg: 2.5 } } as unknown as Exercise;
+  const plain = { ...row, machine: { weights: [5, 9, 14, 18, 23] } } as unknown as Exercise;
+
+  it("a weight the machine doesn't have goes to a pin, not to a pin plus the switch", () => {
+    expect(landKg(20, settingsFor(row, undefined))).toBe(18);
+    // One that was really lifted with the switch stays.
+    expect(landKg(20.5, settingsFor(row, undefined))).toBe(20.5);
+    expect(switchPin(20.5, settingsFor(row, undefined), 2.5)).toBe(18);
+    expect(switchPin(18, settingsFor(row, undefined), 2.5)).toBeUndefined();
+  });
+
+  it("can be turned on or off for a machine", () => {
+    expect(settingsFor(plain, undefined)?.all).not.toContain(20.5);
+    expect(settingsFor(plain, { exerciseId: "row", hasSwitch: true })?.all).toContain(20.5);
+    expect(landKg(20.5, settingsFor(row, { exerciseId: "row", hasSwitch: false }))).toBe(18);
   });
 });
 
