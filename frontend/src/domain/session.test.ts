@@ -316,13 +316,13 @@ describe("fixing weights", () => {
   });
 
   it("puts planned weights on the machine's real settings when a workout starts", () => {
-    const s = createSessionFromWorkout(three, [], "s", 0, (id) => (id === "triceps-extension-machine" ? [5, 9, 14, 18] : undefined));
+    const s = createSessionFromWorkout(three, [], "s", 0, (id) => (id === "triceps-extension-machine" ? { pins: [5, 9, 14, 18], all: [5, 9, 14, 18] } : undefined));
     expect(s.exercises[0].sets.map((x) => x.kg)).toEqual([9, 9, 9]);
   });
 
   it("snaps the open sets of an exercise once the machine's weights are set", () => {
     const s0 = toggleSet(createSessionFromWorkout(three, [], "s", 0), 0, 0, 0);
-    expect(snapExercise(s0, 0, [5, 9, 14]).exercises[0].sets.map((x) => x.kg)).toEqual([10, 9, 9]);
+    expect(snapExercise(s0, 0, { pins: [5, 9, 14], all: [5, 9, 14] }).exercises[0].sets.map((x) => x.kg)).toEqual([10, 9, 9]);
     expect(snapExercise(s0, 0, undefined)).toBe(s0);
   });
 });
@@ -420,7 +420,7 @@ describe("changing exercises during a workout", () => {
   });
 
   it("finds the weight of one never done, on a real setting; bodyweight needs none", () => {
-    const e = newEntry(info("row"), [], { key: "n", restSeconds: 90, options: [7, 12, 17] });
+    const e = newEntry(info("row"), [], { key: "n", restSeconds: 90, settings: { pins: [7, 12, 17], all: [7, 12, 17] } });
     expect(e).toMatchObject({ calibrating: true, plannedSets: 3 });
     expect(e.sets).toHaveLength(1);
     expect([7, 12, 17]).toContain(e.sets[0].kg);

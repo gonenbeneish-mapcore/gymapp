@@ -22,7 +22,8 @@ const EPS = 0.02;
 
 /**
  * What comes after answering for a set at `kg`: another set at `next`, or the working weight.
- * With `options` (the machine's real settings), every weight it picks is one of them.
+ * With `options` (the machine's pin settings), every weight it picks is one of them. The
+ * switch is left for later, when the working weight goes up in small steps.
  */
 export function calibrationNext(
   earlier: SessionSet[],

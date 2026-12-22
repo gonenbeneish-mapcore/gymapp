@@ -43,13 +43,15 @@ export function adviceText(a: Advice, o: TextOptions = {}): AdviceText {
     case "add-weight": {
       const how =
         a.next.how === "add-on"
-          ? " Flip the add-on lever."
+          ? " Turn on the small extra-weight switch."
           : a.next.how === "plate"
             ? o.plateLoaded
               ? o.oneHorn
                 ? " Add one small plate."
                 : " Add a small plate to each arm."
-              : " Move the pin one plate down."
+              : a.next.switchOff
+                ? " Move the pin one plate down and turn the small switch off."
+                : " Move the pin one plate down."
             : "";
       return {
         title: "Time to go heavier",

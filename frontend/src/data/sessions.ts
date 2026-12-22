@@ -1,7 +1,7 @@
 import { db, newId } from "./db";
 import type { ExerciseNote, Session } from "./types";
 import { createSessionFromWorkout } from "../domain/session";
-import { optionsFor } from "../domain/machineWeights";
+import { settingsFor } from "../domain/machineWeights";
 
 export async function getActiveSession(): Promise<Session | undefined> {
   return db.sessions.filter((s) => s.endedAt == null).first();
@@ -25,7 +25,7 @@ export async function startWorkout(workoutId: string): Promise<string> {
     const infos = new Map((await db.exercises.bulkGet(ids)).filter((e) => !!e).map((e) => [e.id, e]));
     const notes = new Map((await db.exerciseNotes.bulkGet(ids)).filter((n) => !!n).map((n) => [n.exerciseId, n]));
     const session = createSessionFromWorkout(workout, await completedSessions(), newId(), Date.now(), (id) =>
-      optionsFor(infos.get(id), notes.get(id)),
+      settingsFor(infos.get(id), notes.get(id)),
     );
     await db.sessions.add(session);
     return session.id;
@@ -60,7 +60,8 @@ async function patchNote(exerciseId: string, patch: Partial<ExerciseNote>): Prom
     if (!next.mySetup) delete next.mySetup;
     if (!next.plateKg) delete next.plateKg;
     if (!next.weights?.length) delete next.weights;
-    if (next.mySetup || next.plateKg || next.weights) await db.exerciseNotes.put(next);
+    if (next.hasSwitch === undefined) delete next.hasSwitch;
+    if (next.mySetup || next.plateKg || next.weights || next.hasSwitch !== undefined) await db.exerciseNotes.put(next);
     else await db.exerciseNotes.delete(exerciseId);
   });
 }
@@ -72,6 +73,11 @@ export async function saveSetup(exerciseId: string, mySetup: string): Promise<vo
 /** The kg on each pin setting of a machine, as read at the gym; `undefined` goes back to the app's list. */
 export async function saveMachineWeights(exerciseId: string, weights: number[] | undefined): Promise<void> {
   await patchNote(exerciseId, { weights: weights?.length ? weights : undefined, ...(weights?.length ? { plateKg: undefined } : {}) });
+}
+
+/** Whether the machine has the extra-weight switch; `undefined` goes back to what the app knows. */
+export async function saveHasSwitch(exerciseId: string, hasSwitch: boolean | undefined): Promise<void> {
+  await patchNote(exerciseId, { hasSwitch });
 }
 
 /** Plate weight for a machine; `undefined` clears it. */

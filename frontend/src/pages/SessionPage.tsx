@@ -14,7 +14,7 @@ import {
   startFindingWeight,
   type Effort,
 } from "../domain/calibrate";
-import type { Exercise, Session, SessionSet } from "../data/types";
+import type { Exercise, ExerciseNote, Session, SessionSet } from "../data/types";
 import {
   addEntry,
   addSet,
@@ -37,7 +37,7 @@ import {
   toggleSet,
 } from "../domain/session";
 import { EQUIPMENT_LABEL, MUSCLE_LABEL, SET_TYPE_LABEL, SET_TYPE_MARK } from "../domain/labels";
-import { clock, gearKg, padStep, setText, typedWeight, weight, weightUnit, weightValue } from "../domain/format";
+import { clock, gearKg, padStep, setText, switchWeight, typedWeight, weight, weightUnit, weightValue } from "../domain/format";
 import { useNow } from "../lib/useNow";
 import { useWakeLock } from "../lib/useWakeLock";
 import { CheckIcon, ChevronDownIcon, InfoIcon, PlusIcon, SlidersIcon, SwapIcon } from "../ui/icons";
@@ -46,7 +46,7 @@ import { getDefaultRest } from "../lib/workoutPrefs";
 import { ExercisePicker } from "./ExercisePicker";
 import { SwapSheet } from "./SwapSheet";
 import { ExerciseGuide, MachineWeightsSheet } from "./ExerciseGuide";
-import { optionsFor, stackFor } from "../domain/machineWeights";
+import { addOnFor, settingsFor, stackFor, switchPin } from "../domain/machineWeights";
 import { NumberPadSheet } from "../ui/NumberPad";
 import { Sheet } from "../ui/Sheet";
 import { Button } from "../ui/Button";
@@ -113,8 +113,9 @@ function ActiveSession({
   const info = ex ? exercises.get(ex.exerciseId) : undefined;
   const note = ex ? notes.get(ex.exerciseId) : undefined;
   const setup = note?.mySetup;
-  // The machine's real settings (pin weights, with the add-on lever), when known.
-  const options = optionsFor(info, note);
+  // The machine's real settings, when known: its pins, and what they make with the extra-weight switch.
+  const settings = settingsFor(info, note);
+  const addOn = addOnFor(info, note);
   const stack = stackFor(info, note);
   const completed = useCompletedSessions();
   const plan = useWorkout(session.workoutId);
@@ -142,6 +143,9 @@ function ActiveSession({
     !!ex && !ex.calibrating && !!ex.targetRir && !ex.effortSkipped && isExerciseComplete(ex) && loggedEffort(ex) === undefined &&
     ex.sets.some((x) => x.type !== "warmup");
   const firstOpen = ex ? ex.sets.findIndex((s) => !s.done) : -1;
+  // A weight that isn't printed on the stack needs the switch: say how to set it.
+  const openKg = firstOpen !== -1 ? ex.sets[firstOpen].kg : 0;
+  const pinKg = switchPin(openKg, settings, addOn);
   const completeCount = session.exercises.filter(isExerciseComplete).length;
   const totalSets = session.exercises.reduce((n, x) => n + x.sets.length, 0);
   const update = (fn: (s: Session) => Session) => updateSession(session.id, fn);
@@ -190,7 +194,7 @@ function ActiveSession({
     const exerciseId = ex.exerciseId;
     let found: number | undefined;
     void update((s) => {
-      const r = answerCalibration(s, cur, answer, step, options, Date.now());
+      const r = answerCalibration(s, cur, answer, step, settings?.pins, Date.now());
       found = r.found;
       return r.session;
     }).then(() => (found !== undefined ? saveFoundWeight(exerciseId, found, session.workoutId) : undefined));
@@ -199,13 +203,13 @@ function ActiveSession({
   const inWorkout = new Set(session.exercises.map((x) => x.exerciseId));
 
   function onAdd(e: Exercise) {
-    const opts = { key: crypto.randomUUID(), restSeconds: plan?.restSeconds ?? getDefaultRest(), options: optionsFor(e, notes.get(e.id)) };
+    const opts = { key: crypto.randomUUID(), restSeconds: plan?.restSeconds ?? getDefaultRest(), settings: settingsFor(e, notes.get(e.id)) };
     void update((s) => addEntry(s, newEntry(e, completed ?? [], opts)));
   }
 
   function onSwap(e: Exercise) {
     const { key } = ex;
-    const opts = { key: crypto.randomUUID(), options: optionsFor(e, notes.get(e.id)), likeTimed: info?.timed };
+    const opts = { key: crypto.randomUUID(), settings: settingsFor(e, notes.get(e.id)), likeTimed: info?.timed };
     void update((s) => {
       const at = s.exercises.findIndex((x) => x.key === key);
       if (at === -1) return s;
@@ -220,15 +224,15 @@ function ActiveSession({
     if (!ex || !info) return;
     const step = ex.stepKg ? gearKg(ex.stepKg) : defaultStepKg(info.equipment);
     const lastKg = Math.max(0, ...ex.sets.filter((x) => x.type !== "warmup").map((x) => x.prevKg ?? x.kg));
-    const startKg = calibrationStartKg(lastKg, 0, step, options);
+    const startKg = calibrationStartKg(lastKg, 0, step, settings?.pins);
     void update((s) => startFindingWeight(s, cur, startKg));
   }
 
-  // A corrected stack moves today's open sets of this exercise onto it.
-  function onWeightsSaved(weights: number[] | undefined) {
+  // Correcting the machine moves today's open sets of this exercise onto its real settings.
+  function onSettingsSaved(patch: Partial<ExerciseNote>) {
     if (!ex || !info) return;
-    const n = weights ? { exerciseId: ex.exerciseId, weights } : note ? { ...note, weights: undefined } : undefined;
-    void update((s) => snapExercise(s, cur, optionsFor(info, n)));
+    const n = { ...note, ...patch, exerciseId: ex.exerciseId };
+    void update((s) => snapExercise(s, cur, settingsFor(info, n)));
   }
 
   function onEffort(rir: number | undefined) {
@@ -485,6 +489,11 @@ function ActiveSession({
             <span className="text-center">{info?.timed ? "Secs" : "Reps"}</span>
             <span />
           </div>
+          {pinKg !== undefined ? (
+            <p className="px-2 pb-1 text-[13px] text-ink-2">
+              For {weight(openKg)}, put the pin at {weight(pinKg)} and turn on the +{switchWeight(addOn!)} switch.
+            </p>
+          ) : null}
           {ex.sets.map((set, i) => (
             <SetRow
               key={i}
@@ -597,7 +606,8 @@ function ActiveSession({
             pad.field === "kg" && info && (info.equipment === "machine" || info.equipment === "cable") && !info.machine?.plateLoaded ? (
               <StackChips
                 weights={stack}
-                addOnKg={info.machine?.addOnKg}
+                addOnKg={addOn}
+                pin={switchPin(session.exercises[pad.exIndex].sets[pad.setIndex].kg, settings, addOn)}
                 current={session.exercises[pad.exIndex].sets[pad.setIndex].kg}
                 onPick={(w) => {
                   const target = pad;
@@ -616,7 +626,7 @@ function ActiveSession({
             const n = Number.parseFloat(v) || 0;
             const target = pad;
             setPad(null);
-            const patch = target.field === "kg" ? { kg: typedWeight(n, options, session.exercises[target.exIndex].sets[target.setIndex].kg) } : { reps: n };
+            const patch = target.field === "kg" ? { kg: typedWeight(n, settings?.all, session.exercises[target.exIndex].sets[target.setIndex].kg) } : { reps: n };
             void update((s) => editSet(s, target.exIndex, target.setIndex, patch));
           }}
         />
@@ -624,7 +634,7 @@ function ActiveSession({
 
       {info ? (
         <Sheet open={guideOpen} onClose={() => setGuideOpen(false)} title={`How to do the ${info.name}`}>
-          {guideOpen ? <ExerciseGuide exercise={info} note={note} onWeightsSaved={onWeightsSaved} /> : null}
+          {guideOpen ? <ExerciseGuide exercise={info} note={note} onSettingsSaved={onSettingsSaved} /> : null}
         </Sheet>
       ) : null}
       {info ? (
@@ -635,7 +645,7 @@ function ActiveSession({
           onClose={() => setWeightsOpen(false)}
           onSaved={(w) => {
             setWeightsOpen(false);
-            onWeightsSaved(w);
+            onSettingsSaved({ weights: w });
           }}
         />
       ) : null}
@@ -901,12 +911,15 @@ function SetupForm({ exerciseName, initial, onSave }: { exerciseName: string; in
 function StackChips({
   weights,
   addOnKg,
+  pin,
   current,
   onPick,
   onFix,
 }: {
   weights?: number[];
   addOnKg?: number;
+  /** The pin behind the current weight when it needs the switch. */
+  pin?: number;
   current: number;
   onPick: (kg: number) => void;
   onFix: () => void;
@@ -919,11 +932,11 @@ function StackChips({
             <button
               key={w}
               type="button"
-              aria-pressed={w === current}
+              aria-pressed={w === (pin ?? current)}
               onClick={() => onPick(w)}
               className={clsx(
                 "h-10 min-w-[48px] shrink-0 rounded-xl px-2.5 font-display text-[16px] font-semibold tabular",
-                w === current ? "bg-accent text-accent-ink" : "bg-surface-2 text-ink",
+                w === (pin ?? current) ? "bg-accent text-accent-ink" : "bg-surface-2 text-ink",
               )}
             >
               {weightValue(w)}
@@ -932,7 +945,18 @@ function StackChips({
         </div>
       ) : null}
       <div className="flex items-center justify-between gap-2 text-[12px] text-ink-3">
-        <span>{weights ? (addOnKg ? `+${weight(addOnKg)} with the add-on lever` : "The weights on this machine") : "The app doesn't know this stack yet"}</span>
+        {weights && addOnKg && (pin !== undefined || weights.includes(current)) ? (
+          <button
+            type="button"
+            aria-pressed={pin !== undefined}
+            onClick={() => onPick(pin ?? Math.round((current + addOnKg) * 100) / 100)}
+            className={clsx("h-9 rounded-full px-3 text-[13px] font-semibold", pin !== undefined ? "bg-accent text-accent-ink" : "bg-surface-2 text-ink")}
+          >
+            +{switchWeight(addOnKg)} switch {pin !== undefined ? "on" : "off"}
+          </button>
+        ) : (
+          <span>{weights ? "The weights on this machine" : "The app doesn't know this stack yet"}</span>
+        )}
         <button type="button" onClick={onFix} className="h-8 shrink-0 font-semibold text-accent-text">
           {weights ? "Not what the machine says?" : "Add its weights"}
         </button>

@@ -1,16 +1,17 @@
 import { useState } from "react";
 import type { Exercise, ExerciseNote } from "../data/types";
-import { saveMachineWeights, savePlateKg } from "../data/sessions";
+import { saveHasSwitch, saveMachineWeights, savePlateKg } from "../data/sessions";
 import { MUSCLE_LABEL } from "../domain/labels";
-import { fromUnit, padStep, toUnit, typedWeight, weight, weightUnit, weightValue } from "../domain/format";
-import { evenStack, parseWeights, poundStack, stackFor, stackLabel, typedStack } from "../domain/machineWeights";
+import { fromUnit, padStep, switchWeight, toUnit, typedWeight, weight, weightUnit, weightValue } from "../domain/format";
+import { addOnFor, evenStack, parseWeights, poundStack, stackFor, stackLabel, SWITCH_KG, typedStack } from "../domain/machineWeights";
 import { NumberPadSheet } from "../ui/NumberPad";
 import { Sheet } from "../ui/Sheet";
 import { Button } from "../ui/Button";
+import { Switch } from "../ui/controls";
 import { PlayIcon } from "../ui/icons";
 
 /** Everything about doing an exercise, for the sheet that opens during a workout. */
-export function ExerciseGuide({ exercise: e, note, onWeightsSaved }: { exercise: Exercise; note?: ExerciseNote; onWeightsSaved?: (weights: number[] | undefined) => void }) {
+export function ExerciseGuide({ exercise: e, note, onSettingsSaved }: { exercise: Exercise; note?: ExerciseNote; onSettingsSaved?: (patch: Partial<ExerciseNote>) => void }) {
   const [broken, setBroken] = useState(false);
   return (
     <div className="flex flex-col gap-5">
@@ -46,7 +47,7 @@ export function ExerciseGuide({ exercise: e, note, onWeightsSaved }: { exercise:
       <HowTo steps={e.steps} />
       <Mistakes items={e.mistakes} />
       {e.equipment === "machine" || e.equipment === "cable" ? (
-        <MachineInfo exercise={e} note={note} onWeightsSaved={onWeightsSaved} tone="sheet" />
+        <MachineInfo exercise={e} note={note} onSettingsSaved={onSettingsSaved} tone="sheet" />
       ) : null}
     </div>
   );
@@ -93,18 +94,26 @@ export function Mistakes({ items }: { items: string[] }) {
 export function MachineInfo({
   exercise: e,
   note,
-  onWeightsSaved,
+  onSettingsSaved,
   tone = "page",
 }: {
   exercise: Exercise;
   note?: ExerciseNote;
-  onWeightsSaved?: (weights: number[] | undefined) => void;
+  /** Told what changed about the machine, so a running workout can follow. */
+  onSettingsSaved?: (patch: Partial<ExerciseNote>) => void;
   tone?: "page" | "sheet";
 }) {
   const [editingPlate, setEditingPlate] = useState(false);
   const [editingStack, setEditingStack] = useState(false);
   const spec = e.machine ?? {};
   const stack = stackFor(e, note);
+  const addOn = addOnFor(e, note);
+  const saveSwitch = async (on: boolean) => {
+    // The same as the app's own answer: nothing to remember.
+    const hasSwitch = on === !!spec.addOnKg ? undefined : on;
+    await saveHasSwitch(e.id, hasSwitch);
+    onSettingsSaved?.({ hasSwitch });
+  };
   const rows: [string, string][] = [];
   if (spec.plateLoaded)
     rows.push(["Loading", spec.oneHorn ? "Weight plates on one horn; log the plates you add" : "Weight plates on each arm; log the plates you add"]);
@@ -113,7 +122,6 @@ export function MachineInfo({
       "Empty machine",
       spec.oneHorn ? `About ${weight(spec.emptyKgPerSide)} before plates` : `About ${weight(spec.emptyKgPerSide)} per arm before plates`,
     ]);
-  if (spec.addOnKg) rows.push(["Add-on weight", `+${weight(spec.addOnKg)} with the lever`]);
   if (spec.adjust) rows.push(["Adjust", spec.adjust.length ? spec.adjust.join(" · ") : "Nothing to adjust, just sit and go"]);
   const plate = note?.plateKg ?? spec.plateKg;
 
@@ -144,6 +152,16 @@ export function MachineInfo({
             <span className="font-semibold text-accent-text">Add the numbers on the stack</span>
           )}
         </button>
+      )}
+      {spec.plateLoaded ? null : (
+        <div className="flex items-center gap-3 text-[15px]">
+          <span className="w-[104px] shrink-0 text-[13px] font-semibold text-ink-3">Extra weight</span>
+          <span className="min-w-0 flex-1 text-ink">
+            +{switchWeight(spec.addOnKg ?? SWITCH_KG)} switch on top
+            <span className="block text-[13px] text-ink-3">{addOn ? "Used for small steps between two pins." : "Turn on if this machine has one."}</span>
+          </span>
+          <Switch label="This machine has an extra-weight switch" checked={!!addOn} onChange={(on) => void saveSwitch(on)} />
+        </div>
       )}
       {rows.map(([label, value]) => (
         <div key={label} className="flex items-baseline gap-3 text-[15px]">
@@ -181,7 +199,7 @@ export function MachineInfo({
         onClose={() => setEditingStack(false)}
         onSaved={(w) => {
           setEditingStack(false);
-          onWeightsSaved?.(w);
+          onSettingsSaved?.({ weights: w });
         }}
       />
     </section>
@@ -211,6 +229,7 @@ export function MachineWeightsSheet({
 
 function WeightsForm({ exercise: e, note, onSaved }: { exercise: Exercise; note?: ExerciseNote; onSaved?: (weights: number[] | undefined) => void }) {
   const current = stackFor(e, note);
+  const addOn = addOnFor(e, note);
   const [text, setText] = useState(current ? current.map(weightValue).join(", ") : "");
   const parsed = parseWeights(text);
   const unit = weightUnit();
@@ -256,7 +275,7 @@ function WeightsForm({ exercise: e, note, onSaved }: { exercise: Exercise; note?
       </div>
       <p className="text-[13px] text-ink-3">
         {parsed.length ? `${parsed.length} settings, ${parsed[0]} to ${parsed[parsed.length - 1]} ${unit}.` : "No weights yet."}
-        {e.machine?.addOnKg ? ` The +${weight(e.machine.addOnKg)} add-on lever is counted on top.` : ""}
+        {addOn ? ` The +${switchWeight(addOn)} switch is counted on top.` : ""}
       </p>
       <Button size="lg" block disabled={parsed.length < 2} onClick={() => void save(typedStack(parsed, e, note))}>
         Save
