@@ -9,6 +9,7 @@ import { MeasureIcon, PlusIcon } from "../ui/icons";
 import { NumberPadSheet } from "../ui/NumberPad";
 import { Sheet } from "../ui/Sheet";
 import { DateField } from "../ui/DateField";
+import { fromUnit, toUnit, weightUnit } from "../domain/format";
 import { fromDateInput, toDateInput } from "../domain/dates";
 import { useMeasurements, useProfile } from "../data/hooks";
 import { addMeasurement, deleteMeasurement, updateMeasurement } from "../data/measure";
@@ -35,12 +36,15 @@ type Range = "1M" | "3M" | "6M" | "1Y";
 const RANGE_DAYS: Record<Range, number> = { "1M": 30, "3M": 90, "6M": 180, "1Y": 365 };
 
 /** Values outside these are refused as typos. */
-const LIMITS: Record<MeasureKind, { min: number; max: number; unit: string }> = {
-  weight: { min: 20, max: 350, unit: "kg" },
-  waist: { min: 40, max: 200, unit: "cm" },
+const LIMITS: Record<MeasureKind, { min: number; max: number }> = {
+  weight: { min: 20, max: 350 },
+  waist: { min: 40, max: 200 },
 };
+const unitOf = (kind: MeasureKind) => (kind === "weight" ? weightUnit() : "cm");
 
 const r1 = (n: number) => n.toFixed(1);
+/** Body weight in the unit in use, one decimal. */
+const bw = (kg: number) => r1(toUnit(kg));
 
 /** What the number pad is logging: a kind, the chosen day ("2026-11-12") and, when editing, the entry. */
 type PadTarget = { kind: MeasureKind; date: string; edit?: Measurement };
@@ -78,10 +82,11 @@ export function MeasurePage() {
   const lastWaist = waists?.[waists.length - 1];
 
   async function save(target: PadTarget, raw: string) {
-    const value = Number.parseFloat(raw);
-    const { min, max, unit } = LIMITS[target.kind];
+    const typed = Number.parseFloat(raw);
+    const value = target.kind === "weight" ? fromUnit(typed) : typed;
+    const { min, max } = LIMITS[target.kind];
     if (!Number.isFinite(value) || value < min || value > max) {
-      setError(`${raw || "0"} ${unit} doesn't look right, so it wasn't saved.`);
+      setError(`${raw || "0"} ${unitOf(target.kind)} doesn't look right, so it wasn't saved.`);
       return;
     }
     setError(null);
@@ -147,8 +152,8 @@ export function MeasurePage() {
         <NumberPadSheet
           open
           title={pad.edit ? "Edit weigh-in" : pad.kind === "weight" ? "Weigh-in" : "Waist"}
-          unit={LIMITS[pad.kind].unit}
-          initial={r1(pad.edit?.value ?? (pad.kind === "weight" ? lastWeight?.value : lastWaist?.value) ?? 0).replace(/\.0$/, "")}
+          unit={unitOf(pad.kind)}
+          initial={(pad.kind === "weight" ? bw(pad.edit?.value ?? lastWeight?.value ?? 0) : r1(pad.edit?.value ?? lastWaist?.value ?? 0)).replace(/\.0$/, "")}
           options={{ decimals: 1, maxInt: 3, step: pad.kind === "weight" ? 0.1 : 0.5 }}
           header={
             <DateField
@@ -173,8 +178,8 @@ export function MeasurePage() {
           <div className="flex flex-col gap-3">
             <div className="text-center">
               <div className="font-display text-[44px] font-semibold leading-none tabular">
-                {r1(editing.value)}
-                <span className="ml-1 text-lg text-ink-3">kg</span>
+                {bw(editing.value)}
+                <span className="ml-1 text-lg text-ink-3">{weightUnit()}</span>
               </div>
               <div className="mt-2 text-sm text-ink-2">{whenLong(editing.at)}</div>
             </div>
@@ -244,21 +249,21 @@ function TrendCard({ series, profile, now }: { series: TrendPoint[]; profile: Pr
             Weight · {whenShort(last.at, now)}
           </div>
           <div className="mt-1 font-display text-[44px] font-semibold leading-none tabular">
-            {r1(last.value)}
-            <span className="text-lg text-ink-3"> kg</span>
+            {bw(last.value)}
+            <span className="text-lg text-ink-3"> {weightUnit()}</span>
           </div>
-          <div className="mt-1.5 text-[13px] text-ink-2">Trend {r1(last.trend)} kg, smoothed over recent days</div>
+          <div className="mt-1.5 text-[13px] text-ink-2">Trend {bw(last.trend)} {weightUnit()}, smoothed over recent days</div>
         </div>
         <div className="text-right">
           {rate !== null ? (
             <span className="inline-block whitespace-nowrap rounded-full bg-accent-soft px-2.5 py-1 text-[13px] font-bold text-accent-text">
-              {signed(rate, 2)} kg/wk
+              {signed(toUnit(rate), 2)} {weightUnit()}/wk
             </span>
           ) : (
             <span className="inline-block max-w-[120px] text-xs text-ink-3">Weekly rate after 2 weeks of weigh-ins</span>
           )}
           {change30 !== null ? (
-            <div className="mt-1.5 whitespace-nowrap text-xs text-ink-3">{signed(change30)} kg in 30 days</div>
+            <div className="mt-1.5 whitespace-nowrap text-xs text-ink-3">{signed(toUnit(change30))} {weightUnit()} in 30 days</div>
           ) : null}
         </div>
       </div>
@@ -266,8 +271,8 @@ function TrendCard({ series, profile, now }: { series: TrendPoint[]; profile: Pr
       {goal != null ? (
         <div>
           <div className="flex justify-between text-xs font-semibold text-ink-3">
-            <span>Start {r1(start)}</span>
-            <span>Goal {r1(goal)} kg</span>
+            <span>Start {bw(start)}</span>
+            <span>Goal {bw(goal)} {weightUnit()}</span>
           </div>
           <div className="mt-1.5 h-2 overflow-hidden rounded bg-surface-3">
             <div className="h-2 rounded bg-accent" style={{ width: `${goalProgress(start, last.trend, goal)}%` }} />
@@ -276,7 +281,7 @@ function TrendCard({ series, profile, now }: { series: TrendPoint[]; profile: Pr
             {Math.abs(last.trend - goal) < 0.25
               ? "You're at your goal."
               : eta !== null
-                ? `At this pace you reach ${r1(goal)} kg around ${new Date(eta).toLocaleDateString("en-GB", { month: "long", year: "numeric" })}.`
+                ? `At this pace you reach ${bw(goal)} ${weightUnit()} around ${new Date(eta).toLocaleDateString("en-GB", { month: "long", year: "numeric" })}.`
                 : rate === null
                   ? "A goal date shows once there are two weeks of weigh-ins."
                   : "Not heading toward your goal right now."}
@@ -381,9 +386,9 @@ function WeightChart({
       </div>
       <div className="flex gap-1.5">
         <div className="flex h-[170px] w-8 shrink-0 flex-col justify-between text-right text-[11px] text-ink-3 tabular" aria-hidden="true">
-          <span>{r1(hi)}</span>
-          <span>{r1((hi + lo) / 2)}</span>
-          <span>{r1(lo)}</span>
+          <span>{bw(hi)}</span>
+          <span>{bw((hi + lo) / 2)}</span>
+          <span>{bw(lo)}</span>
         </div>
         <div className="relative h-[170px] min-w-0 flex-1">
           <svg
@@ -392,9 +397,9 @@ function WeightChart({
             className="h-full w-full"
             role="img"
             aria-label={
-              `Trend weight over the last ${days} days, from ${r1(linePoints[0].trend)} to ${r1(last.trend)} kg` +
-              (forecastEnd !== null ? `, heading for ${r1(forecastEnd)} kg in ${forecastDays} days` : "") +
-              (goalKg != null ? `. Goal ${r1(goalKg)} kg` : "")
+              `Trend weight over the last ${days} days, from ${bw(linePoints[0].trend)} to ${bw(last.trend)} ${weightUnit()}` +
+              (forecastEnd !== null ? `, heading for ${bw(forecastEnd)} ${weightUnit()} in ${forecastDays} days` : "") +
+              (goalKg != null ? `. Goal ${bw(goalKg)} ${weightUnit()}` : "")
             }
           >
             <defs>
@@ -449,7 +454,7 @@ function WeightChart({
               style={{ top: pct(y(goalKg!) - 2, H) }}
               aria-hidden="true"
             >
-              Goal {r1(goalKg!)}
+              Goal {bw(goalKg!)}
             </span>
           ) : null}
           {goalEdge ? (
@@ -461,7 +466,7 @@ function WeightChart({
               )}
               aria-hidden="true"
             >
-              Goal {r1(goalKg!)} kg {goalEdge === "below" ? "↓" : "↑"}
+              Goal {bw(goalKg!)} {weightUnit()} {goalEdge === "below" ? "↓" : "↑"}
             </span>
           ) : null}
         </div>
@@ -580,12 +585,12 @@ function Tiles({
           <Tile label="Waist" value="—" sub="Tap to log it. Measure at the belly button." />
         )}
       </button>
-      {avg7 !== null ? <Tile label="7-day average" value={r1(avg7)} unit="kg" sub="Of your recent weigh-ins" /> : null}
+      {avg7 !== null ? <Tile label="7-day average" value={bw(avg7)} unit={weightUnit()} sub="Of your recent weigh-ins" /> : null}
       {low90 ? (
         <Tile
           label="Lowest, 90 days"
-          value={r1(low90.value)}
-          unit="kg"
+          value={bw(low90.value)}
+          unit={weightUnit()}
           sub={new Date(low90.at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
         />
       ) : null}
@@ -631,8 +636,8 @@ function RecentWeighIns({
               title={whenShort(p.at, now)}
               trailing={
                 <span className="flex items-baseline gap-3 tabular">
-                  {older ? <span className="text-[13px] text-ink-3">{signed(p.value - older.value)}</span> : null}
-                  <span className="font-display text-base font-semibold">{r1(p.value)}</span>
+                  {older ? <span className="text-[13px] text-ink-3">{signed(toUnit(p.value - older.value))}</span> : null}
+                  <span className="font-display text-base font-semibold">{bw(p.value)}</span>
                 </span>
               }
               onClick={entry ? () => onPick(entry) : undefined}

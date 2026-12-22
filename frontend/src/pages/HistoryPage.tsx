@@ -7,7 +7,7 @@ import { useCompletedSessions } from "../data/hooks";
 import type { Session } from "../data/types";
 import { byMonth, duration, recordCounts } from "../domain/history";
 import { doneSetCount, volume } from "../domain/session";
-import { minutes, thousands } from "../domain/format";
+import { minutes, totalWeight } from "../domain/format";
 
 export function HistoryPage() {
   const completed = useCompletedSessions();
@@ -52,7 +52,7 @@ export function HistoryPage() {
 
 function monthLine(sessions: Session[]): string {
   const kg = sessions.reduce((t, s) => t + volume(s), 0);
-  return `${sessions.length} workout${sessions.length === 1 ? "" : "s"}${kg ? ` · ${thousands(kg)} kg` : ""}`;
+  return `${sessions.length} workout${sessions.length === 1 ? "" : "s"}${kg ? ` · ${totalWeight(kg)}` : ""}`;
 }
 
 function WorkoutRow({ session: s, records }: { session: Session; records: number }) {
@@ -60,7 +60,7 @@ function WorkoutRow({ session: s, records }: { session: Session; records: number
   const sets = doneSetCount(s);
   const kg = volume(s);
   const ms = duration(s);
-  const parts = [ms ? minutes(ms) : null, `${sets} set${sets === 1 ? "" : "s"}`, kg ? `${thousands(kg)} kg` : null].filter(Boolean);
+  const parts = [ms ? minutes(ms) : null, `${sets} set${sets === 1 ? "" : "s"}`, kg ? totalWeight(kg) : null].filter(Boolean);
   return (
     <Link to={`/history/${s.id}`} className="flex min-h-[64px] items-center gap-4 py-3 text-ink">
       <div className="w-10 shrink-0 text-center" aria-hidden="true">

@@ -91,9 +91,9 @@ function PadBody({
         </button>
       </div>
       <div role="group" aria-label="Number pad" className="grid grid-cols-3 gap-2">
-        {keys.map((k, i) =>
+        {keys.map((k) =>
           k === "" ? (
-            <span key={i} />
+            <span key="blank" />
           ) : (
             <button
               key={k}

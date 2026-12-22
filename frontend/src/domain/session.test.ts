@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
-import type { Session, Workout } from "../data/types";
+import type { Exercise, Session, Workout } from "../data/types";
 import {
+  addDoneSet,
+  addEntry,
+  addPastEntry,
   addSet,
+  fixSet,
+  newEntry,
+  removeEntry,
+  swapEntry,
+  withMinutes,
   applyWeight,
   adjustRest,
   compareWith,
@@ -303,5 +311,67 @@ describe("programs and effort", () => {
     s = setEffort(s, 0, 2);
     expect(s.exercises[0].sets.map((x) => x.rir)).toEqual([undefined, 2]);
     expect(loggedEffort(s.exercises[0])).toBe(2);
+  });
+});
+
+describe("changing exercises during a workout", () => {
+  const info = (id: string, patch: Partial<Exercise> = {}): Exercise => ({
+    id, name: id, equipment: "machine", primary: [], secondary: [], description: "", steps: [], mistakes: [], alternatives: [], builtIn: true, ...patch,
+  });
+  const running = () => createSessionFromWorkout(plan("w1", "Push", 0), [], "s1", 1000);
+  const before = [done("old", "w1", 0, [[50, 9], [50, 8]])];
+
+  it("starts an added exercise from last time and goes to it", () => {
+    const s = addEntry(running(), newEntry(info("chest-press"), before, { key: "n", restSeconds: 90 }));
+    expect(s.currentIndex).toBe(2);
+    expect(s.exercises[2].sets.map((x) => [x.kg, x.reps, x.prevKg])).toEqual([[50, 9, 50], [50, 8, 50]]);
+  });
+
+  it("finds the weight of one never done, on a real setting; bodyweight needs none", () => {
+    const e = newEntry(info("row"), [], { key: "n", restSeconds: 90, options: [7, 12, 17] });
+    expect(e).toMatchObject({ calibrating: true, plannedSets: 3 });
+    expect(e.sets).toHaveLength(1);
+    expect([7, 12, 17]).toContain(e.sets[0].kg);
+    expect(newEntry(info("push-up", { equipment: "bodyweight" }), [], { key: "n", restSeconds: 90 }).sets).toHaveLength(3);
+  });
+
+  it("swaps in place before the first set, keeping sets, rest and targets", () => {
+    const s = running();
+    const like = { ...s.exercises[0], targetRir: { min: 1, max: 2 } };
+    const e = newEntry(info("dips", { equipment: "bodyweight" }), [], { key: "n", restSeconds: like.restSeconds, like });
+    const next = swapEntry(s, 0, e);
+    expect(next.exercises.map((x) => x.exerciseId)).toEqual(["dips", "pec-fly"]);
+    expect(next.exercises[0]).toMatchObject({ restSeconds: 90, targetRir: { min: 1, max: 2 } });
+    expect(next.exercises[0].sets.map((x) => x.targetReps)).toEqual([10, 10]);
+    // Reps don't become seconds.
+    const timed = newEntry(info("plank", { equipment: "bodyweight", timed: true }), [], { key: "n", restSeconds: 90, like });
+    expect(timed.sets[0]).toMatchObject({ reps: 30 });
+    expect(timed.sets[0].targetReps).toBeUndefined();
+  });
+
+  it("keeps the sets already done when swapping halfway", () => {
+    const s = toggleSet(running(), 0, 0, 2000);
+    const e = newEntry(info("chest-dip"), [], { key: "n", restSeconds: 90, like: s.exercises[0] });
+    const next = swapEntry(s, 0, e);
+    expect(next.exercises.map((x) => [x.exerciseId, x.sets.length])).toEqual([["chest-press", 1], ["chest-dip", 1], ["pec-fly", 1]]);
+    expect(next.exercises[1].plannedSets).toBe(1);
+    expect(next.currentIndex).toBe(1);
+    expect(next.restEndsAt).toBe(s.restEndsAt);
+  });
+
+  it("removes an exercise but never the last one", () => {
+    const s = removeEntry({ ...running(), currentIndex: 1 }, 0);
+    expect(s.exercises.map((x) => x.exerciseId)).toEqual(["pec-fly"]);
+    expect(s.currentIndex).toBe(0);
+    expect(removeEntry(s, 0)).toBe(s);
+  });
+
+  it("fixes a finished workout without touching other sets", () => {
+    const old = done("old", "w1", 0, [[50, 9], [50, 8]]);
+    const fixed = fixSet(old, 0, 0, { kg: 55 });
+    expect(fixed.exercises[0].sets.map((x) => x.kg)).toEqual([55, 50]);
+    expect(addDoneSet(old, 0).exercises[0].sets.at(-1)).toMatchObject({ kg: 50, reps: 8, done: true });
+    expect(addPastEntry(old, info("chest-press"), before, "n").exercises.at(-1)!.sets).toEqual([{ kg: 50, reps: 9, type: "normal", done: true }]);
+    expect(withMinutes(old, 45).endedAt).toBe(old.startedAt + 45 * 60_000);
   });
 });

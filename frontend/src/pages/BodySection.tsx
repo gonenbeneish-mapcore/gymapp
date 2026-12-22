@@ -4,14 +4,19 @@ import { GroupedList, ListRow } from "../ui/list";
 import { NumberPadSheet } from "../ui/NumberPad";
 import { useProfile } from "../data/hooks";
 import { saveProfile } from "../data/measure";
-import { kg } from "../domain/format";
+import { fromUnit, num, toUnit, weightUnit } from "../domain/format";
 
 type Field = "heightCm" | "goalKg";
 
-const FIELDS: Record<Field, { title: string; unit: string; min: number; max: number; decimals: number; step: number }> = {
-  heightCm: { title: "Height", unit: "cm", min: 100, max: 250, decimals: 0, step: 1 },
-  goalKg: { title: "Goal weight", unit: "kg", min: 30, max: 300, decimals: 1, step: 0.5 },
-};
+type FieldSpec = { title: string; unit: string; min: number; max: number; decimals: number; step: number };
+
+/** Limits and steps in the unit shown. */
+function fields(): Record<Field, FieldSpec> {
+  return {
+    heightCm: { title: "Height", unit: "cm", min: 100, max: 250, decimals: 0, step: 1 },
+    goalKg: { title: "Goal weight", unit: weightUnit(), min: Math.round(toUnit(30)), max: Math.round(toUnit(300)), decimals: 1, step: 0.5 },
+  };
+}
 
 /** Height and goal weight, used by the Measure tab. */
 export function BodySection() {
@@ -19,10 +24,13 @@ export function BodySection() {
   const [editing, setEditing] = useState<Field | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const value = (f: Field) => {
+  const FIELDS = fields();
+  const shown = (f: Field) => {
     const v = profile?.[f];
-    return v == null ? "Not set" : `${kg(v)} ${FIELDS[f].unit}`;
+    if (v == null) return undefined;
+    return num(f === "goalKg" ? Math.round(toUnit(v) * 10) / 10 : v);
   };
+  const value = (f: Field) => (shown(f) === undefined ? "Not set" : `${shown(f)} ${FIELDS[f].unit}`);
 
   return (
     <Section title="Body">
@@ -40,7 +48,7 @@ export function BodySection() {
           open
           title={FIELDS[editing].title}
           unit={FIELDS[editing].unit}
-          initial={profile?.[editing] != null ? kg(profile[editing]!) : ""}
+          initial={shown(editing) ?? ""}
           options={{ decimals: FIELDS[editing].decimals, maxInt: 3, step: FIELDS[editing].step }}
           onClose={() => setEditing(null)}
           onDone={(raw) => {
@@ -53,7 +61,7 @@ export function BodySection() {
               return;
             }
             setError(null);
-            void saveProfile({ [f]: n });
+            void saveProfile({ [f]: f === "goalKg" ? fromUnit(n) : n });
           }}
         />
       ) : null}

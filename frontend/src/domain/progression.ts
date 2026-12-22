@@ -1,4 +1,5 @@
 import type { Equipment } from "../data/types";
+import { gearKg, tidyKg } from "./format";
 import { settingAbove, weightOptions } from "./machineWeights";
 
 /** Fallback jump when we know nothing about the equipment's steps. */
@@ -32,14 +33,13 @@ export type WeightSteps = {
 export type NextWeight = { kg: number; how: "plate" | "add-on" | "step" } | { how: "top" } | null;
 
 const EPS = 0.01;
-const round = (n: number) => Math.round(n * 100) / 100;
 
 export function nextWeight(lastKg: number, s: WeightSteps): NextWeight {
   if (s.equipment === "bodyweight" || lastKg <= 0) return null;
   if (s.plateLoaded) {
     const plates = s.oneHorn ? 1 : 2;
-    const jump = plates * (s.plateKg && s.plateKg > 0 ? s.plateKg : DEFAULT_STEP_KG);
-    return { kg: round(lastKg + jump), how: "plate" };
+    const jump = plates * (s.plateKg && s.plateKg > 0 ? s.plateKg : gearKg(DEFAULT_STEP_KG));
+    return { kg: tidyKg(lastKg + jump), how: "plate" };
   }
   const addOn = s.addOnKg ?? 0;
   if (s.weights?.length) {
@@ -62,15 +62,15 @@ export function nextWeight(lastKg: number, s: WeightSteps): NextWeight {
         if (how === "add-on" && !addOn) continue;
         if (kg > lastKg + EPS) {
           if (kg > maxKg + EPS) return { how: "top" };
-          return { kg: round(kg), how };
+          return { kg: tidyKg(kg), how };
         }
       }
     }
     return null;
   }
 
-  const step = addOn > 0 ? addOn : DEFAULT_STEP_KG;
-  const kg = round(lastKg + step);
+  const step = addOn > 0 ? addOn : gearKg(DEFAULT_STEP_KG);
+  const kg = tidyKg(lastKg + step);
   if (kg > maxKg + EPS) return { how: "top" };
   return { kg, how: addOn > 0 ? "add-on" : "step" };
 }

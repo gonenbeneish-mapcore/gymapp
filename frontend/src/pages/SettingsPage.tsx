@@ -2,7 +2,6 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import clsx from "clsx";
 import { Screen, Section } from "../ui/layout";
-import { GroupedList, ListRow } from "../ui/list";
 import { Segmented } from "../ui/controls";
 import { ChevronLeftIcon } from "../ui/icons";
 import {
@@ -14,14 +13,19 @@ import {
   type AccentId,
   type ThemePref,
 } from "../lib/appearance";
+import { getUnit, saveUnit } from "../lib/units";
+import type { WeightUnit } from "../domain/format";
 import { getWeekStart, saveWeekStart, type WeekStart } from "../lib/weekStart";
 import { BackupSection } from "./BackupSection";
 import { BodySection } from "./BodySection";
+import { WorkoutPrefsSection } from "./WorkoutPrefsSection";
 
 export function SettingsPage() {
   const [theme, setTheme] = useState<ThemePref>(getTheme);
   const [accent, setAccent] = useState<AccentId>(getAccent);
   const [weekStart, setWeekStart] = useState<WeekStart>(getWeekStart);
+  // Kept here so the whole page redraws in the new unit.
+  const [unit, setUnit] = useState<WeightUnit>(getUnit);
 
   return (
     <Screen withTabBar={false}>
@@ -32,6 +36,14 @@ export function SettingsPage() {
         </Link>
         <h1 className="font-display text-[34px] font-semibold leading-[1.05] tracking-[-0.02em]">Settings</h1>
       </header>
+
+      <WorkoutPrefsSection
+        unit={unit}
+        onUnit={(u) => {
+          saveUnit(u);
+          setUnit(u);
+        }}
+      />
 
       <BodySection />
 
@@ -101,16 +113,6 @@ export function SettingsPage() {
           </div>
         </div>
       </Section>
-
-      <Section title="Coming in later steps">
-        <GroupedList>
-          <ListRow title="Default rest and screen-on" subtitle="Workout options" />
-        </GroupedList>
-      </Section>
-
-      <Link to="/design" className="text-center text-sm font-semibold text-ink-3">
-        Component showcase
-      </Link>
     </Screen>
   );
 }

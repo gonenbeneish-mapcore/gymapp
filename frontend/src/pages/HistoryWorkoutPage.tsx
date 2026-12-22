@@ -6,13 +6,12 @@ import { discardSession } from "../data/sessions";
 import type { Exercise, SessionExercise, SessionSet } from "../data/types";
 import { duration } from "../domain/history";
 import { doneSetCount, findRecords, volume } from "../domain/session";
-import { SET_TYPE_LABEL, SET_TYPE_MARK } from "../domain/labels";
-import { kg, minutes, thousands } from "../domain/format";
+import { FEEL_LABELS, SET_TYPE_LABEL, SET_TYPE_MARK } from "../domain/labels";
+import { minutes, thousands, toUnit, weight, weightUnit } from "../domain/format";
 import { Button } from "../ui/Button";
+import { HistoryEditor } from "./HistoryEditor";
 import { Sheet } from "../ui/Sheet";
 import { ChevronLeftIcon, ChevronRightIcon, TrophyIcon } from "../ui/icons";
-
-const FEEL = ["Easy", "Light", "Solid", "Hard", "Max"];
 
 export function HistoryWorkoutPage() {
   const { id } = useParams();
@@ -22,6 +21,7 @@ export function HistoryWorkoutPage() {
   const completed = useCompletedSessions();
   const exercises = useExerciseMap();
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [editing, setEditing] = useState(false);
 
   const records = useMemo(() => {
     if (!session || !completed) return [];
@@ -46,7 +46,7 @@ export function HistoryWorkoutPage() {
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 px-5 pb-[calc(40px+env(safe-area-inset-bottom))] pt-safe">
-      <div className="pt-2">
+      <div className="flex items-center justify-between pt-2">
         <button
           type="button"
           onClick={back}
@@ -55,6 +55,15 @@ export function HistoryWorkoutPage() {
           <ChevronLeftIcon size={18} />
           History
         </button>
+        {editing ? null : (
+          <button
+            type="button"
+            onClick={() => setEditing(true)}
+            className="-mr-2 h-11 px-2 text-[15px] font-semibold text-accent-text"
+          >
+            Edit
+          </button>
+        )}
       </div>
 
       <header className="-mt-3 animate-rise">
@@ -65,53 +74,59 @@ export function HistoryWorkoutPage() {
         <h1 className="mt-1 font-display text-[34px] font-semibold leading-[1.05] tracking-[-0.02em]">{session.name}</h1>
       </header>
 
-      <section aria-label="Totals" className="grid animate-rise grid-cols-4 gap-3 border-y border-divider py-4">
-        <Stat value={ms ? minutes(ms).replace(" min", "") : "—"} label="minutes" />
-        <Stat value={thousands(vol)} label="kg lifted" />
-        <Stat value={String(sets)} label={sets === 1 ? "set" : "sets"} />
-        <Stat value={session.feel != null ? FEEL[session.feel] ?? "—" : "—"} label="felt" small />
-      </section>
+      {editing ? (
+        <HistoryEditor session={session} exercises={exercises} onClose={() => setEditing(false)} />
+      ) : (
+        <>
+          <section aria-label="Totals" className="grid animate-rise grid-cols-4 gap-3 border-y border-divider py-4">
+            <Stat value={ms ? minutes(ms).replace(" min", "") : "—"} label="minutes" />
+            <Stat value={thousands(toUnit(vol))} label={`${weightUnit()} lifted`} />
+            <Stat value={String(sets)} label={sets === 1 ? "set" : "sets"} />
+            <Stat value={session.feel != null ? FEEL_LABELS[session.feel - 1] ?? "—" : "—"} label="felt" small />
+          </section>
 
-      {records.length ? (
-        <p className="-mt-2 flex items-center gap-2 text-sm font-semibold text-record-text">
-          <TrophyIcon size={16} />
-          {records.length} new record{records.length === 1 ? "" : "s"} in this workout
-        </p>
-      ) : null}
+          {records.length ? (
+            <p className="-mt-2 flex items-center gap-2 text-sm font-semibold text-record-text">
+              <TrophyIcon size={16} />
+              {records.length} new record{records.length === 1 ? "" : "s"} in this workout
+            </p>
+          ) : null}
 
-      <div className="flex flex-col gap-7">
-        {logged.map((x) => (
-          <ExerciseBlock
-            key={x.key}
-            entry={x}
-            info={exercises.get(x.exerciseId)}
-            record={recordFor.get(x.exerciseId)?.kind}
-          />
-        ))}
-      </div>
+          <div className="flex flex-col gap-7">
+            {logged.map((x) => (
+              <ExerciseBlock
+                key={x.key}
+                entry={x}
+                info={exercises.get(x.exerciseId)}
+                record={recordFor.get(x.exerciseId)?.kind}
+              />
+            ))}
+          </div>
 
-      {skipped.length ? (
-        <p className="text-sm text-ink-3">
-          Skipped: {skipped.map((x) => exercises.get(x.exerciseId)?.name ?? x.exerciseId).join(", ")}
-        </p>
-      ) : null}
+          {skipped.length ? (
+            <p className="text-sm text-ink-3">
+              Skipped: {skipped.map((x) => exercises.get(x.exerciseId)?.name ?? x.exerciseId).join(", ")}
+            </p>
+          ) : null}
 
-      {session.notes ? (
-        <section aria-labelledby="notes" className="flex flex-col gap-1.5 border-t border-divider pt-4">
-          <h2 id="notes" className="text-[13px] font-semibold uppercase tracking-[0.1em] text-ink-3">
-            Notes
-          </h2>
-          <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-ink-2">{session.notes}</p>
-        </section>
-      ) : null}
+          {session.notes ? (
+            <section aria-labelledby="notes" className="flex flex-col gap-1.5 border-t border-divider pt-4">
+              <h2 id="notes" className="text-[13px] font-semibold uppercase tracking-[0.1em] text-ink-3">
+                Notes
+              </h2>
+              <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-ink-2">{session.notes}</p>
+            </section>
+          ) : null}
 
-      <button
-        type="button"
-        onClick={() => setConfirmDelete(true)}
-        className="mt-2 h-11 self-center px-3 text-sm font-semibold text-danger"
-      >
-        Delete this workout
-      </button>
+          <button
+            type="button"
+            onClick={() => setConfirmDelete(true)}
+            className="mt-2 h-11 self-center px-3 text-sm font-semibold text-danger"
+          >
+            Delete this workout
+          </button>
+        </>
+      )}
 
       <Sheet open={confirmDelete} onClose={() => setConfirmDelete(false)} title="Delete workout">
         <div className="flex flex-col gap-3 text-center">
@@ -175,7 +190,7 @@ function ExerciseBlock({
       </Link>
       {entry.calibrating || entry.foundKg != null ? (
         <p className="text-[13px] text-ink-3">
-          Finding the weight{entry.foundKg != null ? ` · found ${kg(entry.foundKg)} kg` : ""}
+          Finding the weight{entry.foundKg != null ? ` · found ${weight(entry.foundKg)}` : ""}
         </p>
       ) : null}
       {record ? (
@@ -195,9 +210,9 @@ function ExerciseBlock({
 
 function SetRow({ set, label, timed }: { set: SessionSet; label: string; timed?: boolean }) {
   const what = timed
-    ? `${set.kg ? `${kg(set.kg)} kg · ` : ""}${set.reps} s`
+    ? `${set.kg ? `${weight(set.kg)} · ` : ""}${set.reps} s`
     : set.kg
-      ? `${kg(set.kg)} kg × ${set.reps}`
+      ? `${weight(set.kg)} × ${set.reps}`
       : `${set.reps} reps`;
   return (
     <li className="flex items-center gap-3 py-2.5 text-[15px]">

@@ -1,5 +1,6 @@
 import type { Exercise, ExerciseNote, SessionExercise, SessionSet } from "../data/types";
 import { nextWeight, type NextWeight, type WeightSteps } from "./progression";
+import { gearKg, tidyKg } from "./format";
 import { settingAtMost, stackFor, weightOptions } from "./machineWeights";
 import type { Performance } from "./session";
 
@@ -87,13 +88,13 @@ export function advise(
 
   const since = stalledSince(real);
   if (since !== undefined && !bodyweight) {
-    const step = steps.stepKg ?? steps.plateKg ?? 2.5;
+    const step = steps.stepKg ?? steps.plateKg ?? gearKg(2.5);
     const options = weightOptions(steps.weights, steps.addOnKg);
     let lighterKg = options
       ? (settingAtMost(lastKg * 0.9, options) ?? settingAtMost(lastKg - 0.01, options) ?? 0)
       : roundDown(lastKg * 0.9, step);
     if (lighterKg >= lastKg) lighterKg = lastKg - step;
-    if (lighterKg > 0) return { kind: "stalled", kg: lastKg, lighterKg: Math.round(lighterKg * 100) / 100, since };
+    if (lighterKg > 0) return { kind: "stalled", kg: lastKg, lighterKg: options ? lighterKg : tidyKg(lighterKg), since };
   }
 
   const before = real[1]?.ex.sets.filter(isWork);
@@ -122,14 +123,15 @@ export function advise(
  * maker's spec; for free weights the plan's step (e.g. 2 kg dumbbell pairs).
  */
 export function stepsFor(info: Exercise, note: ExerciseNote | undefined, stepKg: number | undefined): WeightSteps & { stepKg?: number } {
+  const step = stepKg === undefined ? undefined : gearKg(stepKg);
   return {
     equipment: info.equipment,
-    plateKg: note?.plateKg ?? info.machine?.plateKg ?? (info.equipment === "free" ? stepKg : undefined),
+    plateKg: note?.plateKg ?? info.machine?.plateKg ?? (info.equipment === "free" ? step : undefined),
     addOnKg: info.machine?.addOnKg,
     stackKg: info.machine?.stackKg,
     plateLoaded: info.machine?.plateLoaded,
     oneHorn: info.machine?.oneHorn,
     weights: stackFor(info, note),
-    stepKg,
+    stepKg: step,
   };
 }

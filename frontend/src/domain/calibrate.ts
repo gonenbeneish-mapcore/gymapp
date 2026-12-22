@@ -1,4 +1,5 @@
 import type { Equipment, Session, SessionSet } from "../data/types";
+import { gearKg, tidyKg } from "./format";
 import { nextOpenExercise } from "./session";
 import { settingAbove, settingAtMost, snapKg } from "./machineWeights";
 
@@ -14,10 +15,9 @@ export const EFFORT_RIR: Record<Effort, number> = { light: 5, right: 3, heavy: 1
 
 /** Smallest jump when the plan doesn't give one. */
 export function defaultStepKg(equipment: Equipment): number {
-  return equipment === "free" ? 2 : 5;
+  return gearKg(equipment === "free" ? 2 : 5);
 }
 
-const round = (n: number) => Math.round(n * 100) / 100;
 
 /**
  * What comes after answering for a set at `kg`: another set at `next`, or the working weight.
@@ -40,17 +40,17 @@ export function calibrationNext(
     // Jump about a quarter up while it's easy, but stay under anything already too heavy.
     let next = kg + stepKg * Math.max(1, Math.round((kg * 0.25) / stepKg));
     if (heavier.length) next = Math.min(next, Math.min(...heavier) - stepKg);
-    return next > kg ? { next: round(next) } : { found: kg };
+    return next > kg ? { next: tidyKg(next) } : { found: kg };
   }
 
   // Too heavy: halfway back to the last weight that was too light, or about 20% down.
   if (lighter.length) {
     const low = Math.max(...lighter);
     const mid = low + stepKg * Math.floor((kg - low) / stepKg / 2);
-    return mid > low ? { next: round(mid) } : { found: low };
+    return mid > low ? { next: tidyKg(mid) } : { found: low };
   }
   const next = kg - stepKg * Math.max(1, Math.round((kg * 0.2) / stepKg));
-  return next > 0 ? { next: round(next) } : { found: kg };
+  return next > 0 ? { next: tidyKg(next) } : { found: kg };
 }
 
 /** `calibrationNext` on a machine whose settings are known: same moves, always landing on a real setting. */
@@ -160,7 +160,7 @@ export function calibrationStartKg(lastKg: number | undefined, plannedKg: number
     return snapKg(plannedKg > 0 ? plannedKg : options[0], options);
   }
   if (lastKg && lastKg > 0) return Math.max(stepKg, Math.floor((lastKg * 0.6) / stepKg + 1e-9) * stepKg);
-  return plannedKg > 0 ? plannedKg : stepKg;
+  return plannedKg > 0 ? gearKg(plannedKg) : stepKg;
 }
 
 /** Switch an exercise that hasn't started yet to weight-finding: one light set at the bottom of its range. */

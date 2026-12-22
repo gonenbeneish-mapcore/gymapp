@@ -6,11 +6,10 @@ import { advise, stepsFor, targetOf } from "../domain/coach";
 import { adviceText, type AdviceText } from "../domain/coachText";
 import { saveFeedback } from "../data/sessions";
 import { compareWith, doneSetCount, findRecords, performances, volume } from "../domain/session";
-import { clock, kg, thousands } from "../domain/format";
+import { FEEL_LABELS } from "../domain/labels";
+import { clock, thousands, toUnit, weight, weightUnit, weightValue } from "../domain/format";
 import { Button } from "../ui/Button";
 import { CheckIcon, TrophyIcon } from "../ui/icons";
-
-const FEEL = ["Easy", "Light", "Solid", "Hard", "Max"];
 
 export function SummaryPage() {
   const { id } = useParams();
@@ -90,11 +89,11 @@ export function SummaryPage() {
               <div className="min-w-0 flex-1">
                 <div className="font-bold">{name(r.exerciseId)}</div>
                 <div className="mt-0.5 text-[13px] font-semibold opacity-70">
-                  {r.kind === "heaviest" ? "Heaviest set" : `Most reps at ${kg(r.kg)} kg`} · was {kg(r.previous.kg)} × {r.previous.reps}
+                  {r.kind === "heaviest" ? "Heaviest set" : `Most reps at ${weight(r.kg)}`} · was {weightValue(r.previous.kg)} × {r.previous.reps}
                 </div>
               </div>
               <div className="font-display text-2xl font-semibold tabular">
-                {kg(r.kg)} × {r.reps}
+                {weightValue(r.kg)} × {r.reps}
               </div>
             </div>
           ))}
@@ -104,8 +103,8 @@ export function SummaryPage() {
       <section aria-label="Stats" className="grid animate-rise grid-cols-3 gap-2 [animation-delay:.3s]">
         <Stat value={clock((session.endedAt - session.startedAt) / 1000)} label="Time" />
         <Stat
-          value={thousands(vol)}
-          label={volDelta != null ? `kg · ${volDelta >= 0 ? "+" : "−"}${thousands(Math.abs(volDelta))}` : "kg lifted"}
+          value={thousands(toUnit(vol))}
+          label={volDelta != null ? `${weightUnit()} · ${volDelta >= 0 ? "+" : "−"}${thousands(toUnit(Math.abs(volDelta)))}` : `${weightUnit()} lifted`}
           accent={volDelta != null && volDelta > 0}
         />
         <Stat value={String(doneSetCount(session))} label="Sets" />
@@ -121,7 +120,7 @@ export function SummaryPage() {
               <div key={c.exerciseId} className="flex items-center gap-3 px-4 py-[11px]">
                 <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{name(c.exerciseId)}</span>
                 <span className="text-sm text-ink-2 tabular">
-                  {kg(c.kg)} × {c.reps}
+                  {weightValue(c.kg)} × {c.reps}
                 </span>
                 <TrendMark trend={c.trend} />
               </div>
@@ -144,7 +143,7 @@ export function SummaryPage() {
                       text.tone === "careful" ? "text-record-text" : text.tone === "go" ? "text-accent-text" : "text-ink-2",
                     )}
                   >
-                    {text.useKg !== undefined ? `${kg(text.useKg)} kg` : text.title}
+                    {text.useKg !== undefined ? weight(text.useKg) : text.title}
                   </span>
                 </div>
                 <p className="mt-0.5 text-[13px] text-ink-2">{text.body}</p>
@@ -157,7 +156,7 @@ export function SummaryPage() {
       <section aria-label="How it felt" className="flex animate-rise flex-col gap-2.5 [animation-delay:.6s]">
         <h2 className="font-display text-lg font-semibold">How did it feel?</h2>
         <div className="grid grid-cols-5 gap-1.5">
-          {FEEL.map((label, i) => {
+          {FEEL_LABELS.map((label, i) => {
             const on = feelValue === i + 1;
             return (
               <button

@@ -1,5 +1,6 @@
-import type { Session, SessionExercise, SessionSet, SetType, Workout } from "../data/types";
-import { calibrationStartKg } from "./calibrate";
+import type { Exercise, Session, SessionExercise, SessionSet, SetType, Workout } from "../data/types";
+import { calibrationStartKg, defaultStepKg } from "./calibrate";
+import { gearKg } from "./format";
 import { snapKg } from "./machineWeights";
 
 export const DEFAULT_REST_SECONDS = 90;
@@ -68,7 +69,7 @@ export function createSessionFromWorkout(
         plannedSets: we.sets.filter((s) => s.type !== "warmup").length || 3,
         sets: [
           {
-            kg: calibrationStartKg(lastKg, planned?.kg ?? 0, we.stepKg ?? 2.5, options),
+            kg: calibrationStartKg(lastKg, planned?.kg ?? 0, gearKg(we.stepKg ?? 2.5), options),
             reps: planned?.reps ?? 10,
             type: "warmup" as const,
             done: false,
@@ -258,6 +259,116 @@ export function removeSet(s: Session, exIndex: number, setIndex: number): Sessio
       i !== exIndex || ex.sets.length <= 1 ? ex : { ...ex, sets: ex.sets.filter((_, j) => j !== setIndex) },
     ),
   };
+}
+
+/* ---------- changing the exercises of a workout in progress ---------- */
+
+/**
+ * An exercise that wasn't in the plan, ready to do. Its sets start from last
+ * time's numbers; a weighted exercise never done before finds its weight first.
+ * When it stands in for another one (`like`), it keeps that one's rest, number
+ * of sets still to do, rep target and effort target.
+ */
+export function newEntry(
+  info: Exercise,
+  completedNewestFirst: Session[],
+  opts: { key: string; restSeconds: number; options?: number[]; like?: SessionExercise; likeTimed?: boolean },
+): SessionExercise {
+  const { like, options } = opts;
+  const prev = lastPerformance(info.id, completedNewestFirst)?.sets.filter((x) => x.done && x.type !== "warmup") ?? [];
+  const entry: SessionExercise = { key: opts.key, exerciseId: info.id, restSeconds: opts.restSeconds, sets: [] };
+
+  // Seconds and reps don't translate, so a target only carries over between exercises of the same kind.
+  const keepTarget = !!like && !!opts.likeTimed === !!info.timed;
+  const work = like?.sets.filter((x) => x.type !== "warmup") ?? [];
+  const model = work[0] ?? like?.sets[0];
+  const lo = keepTarget ? model?.targetReps : undefined;
+  const hi = keepTarget ? model?.targetRepsMax : undefined;
+  if (keepTarget && like.targetRir) entry.targetRir = like.targetRir;
+
+  const planned = like?.calibrating ? (like.plannedSets ?? 3) : work.filter((x) => !x.done).length;
+  const count = like ? planned || 1 : prev.length || 3;
+
+  if (!prev.length && info.equipment !== "bodyweight") {
+    const kg = calibrationStartKg(undefined, 0, defaultStepKg(info.equipment), options);
+    const first: SessionSet = { kg, reps: lo ?? 10, type: "warmup", done: false, targetReps: lo ?? 10 };
+    if (hi) first.targetRepsMax = hi;
+    return { ...entry, calibrating: true, plannedSets: count, sets: [first] };
+  }
+
+  entry.sets = Array.from({ length: count }, (_, i) => {
+    const p = prev[i] ?? prev[prev.length - 1];
+    const set: SessionSet = {
+      kg: snapKg(p?.kg ?? 0, options),
+      reps: p?.reps ?? lo ?? (info.timed ? 30 : 10),
+      type: "normal",
+      done: false,
+    };
+    if (prev[i]) {
+      set.prevKg = prev[i].kg;
+      set.prevReps = prev[i].reps;
+    }
+    if (lo) set.targetReps = lo;
+    if (hi) set.targetRepsMax = hi;
+    return set;
+  });
+  return entry;
+}
+
+/** Add an exercise at the end and go to it. */
+export function addEntry(s: Session, entry: SessionExercise): Session {
+  return { ...s, exercises: [...s.exercises, entry], currentIndex: s.exercises.length };
+}
+
+/** Put `entry` in place of an exercise. Sets already done on the old one stay, in their own row before it. */
+export function swapEntry(s: Session, exIndex: number, entry: SessionExercise): Session {
+  const old = s.exercises[exIndex];
+  if (!old) return s;
+  const done = old.sets.filter((x) => x.done);
+  const kept = done.length ? [{ ...old, sets: done }] : [];
+  return {
+    ...s,
+    exercises: [...s.exercises.slice(0, exIndex), ...kept, entry, ...s.exercises.slice(exIndex + 1)],
+    currentIndex: exIndex + kept.length,
+  };
+}
+
+/** Take an exercise out; a workout always keeps at least one. */
+export function removeEntry(s: Session, exIndex: number): Session {
+  if (s.exercises.length <= 1 || !s.exercises[exIndex]) return s;
+  const exercises = s.exercises.filter((_, i) => i !== exIndex);
+  const at = s.currentIndex > exIndex ? s.currentIndex - 1 : s.currentIndex;
+  return { ...s, exercises, currentIndex: Math.min(at, exercises.length - 1) };
+}
+
+/* ---------- fixing a finished workout ---------- */
+
+/** Change just this set (unlike `editSet`, the other sets stay as they are). */
+export function fixSet(
+  s: Session,
+  exIndex: number,
+  setIndex: number,
+  patch: Partial<Pick<SessionSet, "kg" | "reps" | "type" | "done">>,
+): Session {
+  return mapSet(s, exIndex, setIndex, (x) => ({ ...x, ...patch }));
+}
+
+/** Add a set that was done but not logged, copying the last one's numbers. */
+export function addDoneSet(s: Session, exIndex: number): Session {
+  const next = addSet(s, exIndex);
+  return mapSet(next, exIndex, next.exercises[exIndex].sets.length - 1, (x) => ({ ...x, done: true }));
+}
+
+/** Add an exercise that was done but not logged: one set, starting from the numbers of the time before. */
+export function addPastEntry(s: Session, info: Exercise, before: Session[], key: string): Session {
+  const last = lastPerformance(info.id, before)?.sets.find((x) => x.done && x.type !== "warmup");
+  const set: SessionSet = { kg: last?.kg ?? 0, reps: last?.reps ?? (info.timed ? 30 : 10), type: "normal", done: true };
+  return { ...s, exercises: [...s.exercises, { key, exerciseId: info.id, restSeconds: DEFAULT_REST_SECONDS, sets: [set] }] };
+}
+
+/** Set how long a finished workout took, by moving its end. */
+export function withMinutes(s: Session, minutes: number): Session {
+  return { ...s, endedAt: s.startedAt + minutes * 60_000 };
 }
 
 /** Add or remove rest time. Once the rest has run out, added time counts from now. */

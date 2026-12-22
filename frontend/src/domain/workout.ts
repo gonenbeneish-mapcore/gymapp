@@ -1,4 +1,5 @@
 import type { PlannedSet, Session, Workout, WorkoutExercise } from "../data/types";
+import { num, weightUnit, weightValue } from "./format";
 import { lastPerformance } from "./session";
 
 /** Edits to a workout plan. Each returns a new workout and leaves the input untouched. */
@@ -7,8 +8,8 @@ export const DEFAULT_SETS = 3;
 export const DEFAULT_REPS = 10;
 export const REST_CHOICES = [30, 45, 60, 90, 120, 150, 180, 240];
 
-export function newWorkout(id: string, name: string, order: number, now: number): Workout {
-  return { id, name, order, restSeconds: 90, createdAt: now, exercises: [] };
+export function newWorkout(id: string, name: string, order: number, now: number, restSeconds = 90): Workout {
+  return { id, name, order, restSeconds, createdAt: now, exercises: [] };
 }
 
 export function renameWorkout(w: Workout, name: string): Workout {
@@ -170,12 +171,12 @@ export function exerciseSummary(x: WorkoutExercise): string {
   const n = x.sets.length;
   const reps = x.sets.map((s) => s.reps);
   const kgs = x.sets.map((s) => s.kg);
-  const range = (v: number[], unit = "") => {
+  const range = (v: number[], show = num) => {
     const lo = Math.min(...v);
     const hi = Math.max(...v);
-    return (lo === hi ? fmt(lo) : `${fmt(lo)}–${fmt(hi)}`) + unit;
+    return lo === hi ? show(lo) : `${show(lo)}–${show(hi)}`;
   };
-  const weight = x.needsWeight ? " · find weight" : Math.max(...kgs) > 0 ? ` · ${range(kgs, " kg")}` : "";
+  const weight = x.needsWeight ? " · find weight" : Math.max(...kgs) > 0 ? ` · ${range(kgs, weightValue)} ${weightUnit()}` : "";
   const target = sharedRepTarget(x);
   if (target && x.sets.every((s) => s.type !== "warmup")) return `${n} × ${repsLabel({ reps: target.min, repsMax: target.max })}${weight}`;
   const sameReps = Math.min(...reps) === Math.max(...reps);
@@ -186,8 +187,4 @@ export function exerciseSummary(x: WorkoutExercise): string {
 /** "1:30", "2:00", "0:45" */
 export function restLabel(seconds: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-}
-
-function fmt(n: number): string {
-  return String(Math.round(n * 100) / 100);
 }
