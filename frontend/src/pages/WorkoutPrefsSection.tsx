@@ -7,7 +7,7 @@ import { ChoiceGrid } from "../ui/ChoiceGrid";
 import { REST_CHOICES, restLabel } from "../domain/workout";
 import type { WeightUnit } from "../domain/format";
 import { applyDefaultRest } from "../data/workouts";
-import { playRestOver, unlockSound } from "../lib/beep";
+import { playRestOver, releaseSound, unlockSound } from "../lib/beep";
 import { getDefaultRest, getRestSound, saveDefaultRest, saveRestSound } from "../lib/workoutPrefs";
 
 /** Units, the default rest and the rest sound. */
@@ -43,7 +43,7 @@ export function WorkoutPrefsSection({ unit, onUnit }: { unit: WeightUnit; onUnit
           <span className="min-w-0">
             <span className="block text-base font-medium">Sound when rest is over</span>
             <span className="mt-0.5 block text-[13px] text-ink-3">
-              Works while the app is on screen. Turn silent mode off to hear it.
+              Plays over your music while the app is on screen. Turn silent mode off to hear it.
             </span>
           </span>
           <Switch
@@ -53,9 +53,10 @@ export function WorkoutPrefsSection({ unit, onUnit }: { unit: WeightUnit; onUnit
               setSound(on);
               saveRestSound(on);
               if (on) {
-                unlockSound();
-                // Give the sound a moment to wake up, then let the user hear it.
-                window.setTimeout(playRestOver, 150);
+                // Let the user hear it.
+                void unlockSound().then(playRestOver);
+              } else {
+                releaseSound();
               }
             }}
           />
